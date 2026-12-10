@@ -20,11 +20,18 @@ function showLogin() { loginPanel.hidden = false; dashboard.hidden = true; }
 async function showDashboard(user) {
   loginPanel.hidden = true; dashboard.hidden = false;
   document.getElementById("welcome").textContent = user.name + " · " + user.role.replaceAll("_", " ");
+  if (["learner","parent"].includes(user.role)) {
+    document.getElementById("stats").innerHTML = '<p class="muted">Your personal workspace is being prepared. School records are not shown in this account view yet.</p>';
+    document.getElementById("announcements").textContent = "Personal notices will appear here.";
+    return;
+  }
   const summary = await api("/api/portal/summary");
   const cards = [["Active learners", summary.counts.learners],["Staff accounts", summary.counts.staff],["Classes", summary.counts.classes]];
   document.getElementById("stats").innerHTML = cards.map(([label,value]) => '<article style="background:#f5f3ec;padding:20px;border-radius:9px"><div style="font-size:28px;color:#123d31;font-weight:700">' + escapeHtml(value) + '</div><div class="muted">' + escapeHtml(label) + '</div></article>').join("");
   const items = summary.announcements || [];
   document.getElementById("announcements").innerHTML = items.length ? items.map(item => '<article style="padding:15px 0;border-bottom:1px solid #e8e7df"><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.body) + '</p></article>').join("") : "No published announcements.";
+  const register = document.getElementById("register-module");
+  if (register && ["school_admin","registrar"].includes(user.role)) { register.hidden = false; await loadLearners(); }
 }
 document.getElementById("login-form").addEventListener("submit", async event => {
   event.preventDefault(); message.textContent = "Signing in…";
@@ -40,3 +47,22 @@ document.getElementById("logout").addEventListener("click", async () => {
   try { await refreshCsrf(); const me = await api("/api/auth/me"); await showDashboard(me.user); }
   catch { showLogin(); }
 })();
+
+async function loadLearners() {
+  const target = document.getElementById("learner-list");
+  try {
+    const data = await api("/api/portal/learners");
+    target.innerHTML = data.learners.length ? '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:10px">Admission no.</th><th style="text-align:left;padding:10px">Class</th><th style="text-align:left;padding:10px">Status</th></tr></thead><tbody>' + data.learners.map(item => '<tr><td style="padding:10px;border-top:1px solid #e8e7df">' + escapeHtml(item.admission_number) + '</td><td style="padding:10px;border-top:1px solid #e8e7df">' + escapeHtml(item.class_name || "Not assigned") + '</td><td style="padding:10px;border-top:1px solid #e8e7df">' + escapeHtml(item.status) + '</td></tr>').join("") + '</tbody></table>' : '<p class="muted">No learners have been registered yet.</p>';
+  } catch (error) { target.textContent = error.message; }
+}
+const learnerForm = document.getElementById("learner-form");
+if (learnerForm) learnerForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const target = document.getElementById("learner-message");
+  const form = new FormData(learnerForm);
+  target.textContent = "Saving learner…";
+  try {
+    await api("/api/portal/learners", { method:"POST", body:JSON.stringify({ admissionNumber:form.get("admissionNumber"), guardianName:form.get("guardianName"), guardianPhone:form.get("guardianPhone") }) });
+    learnerForm.reset(); target.textContent = "Learner registered successfully."; await loadLearners();
+  } catch (error) { target.textContent = error.message; }
+});
