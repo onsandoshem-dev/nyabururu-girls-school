@@ -14,7 +14,6 @@ test("school data relationships are isolated by school", {skip:!url}, async t=>{
   const ca=await a.query("INSERT INTO classes(school_id,name,academic_year) VALUES($1,'Grade 10',2026) RETURNING id",[schoolA]);classA=ca.rows[0].id;
   const la=await a.query("INSERT INTO learners(school_id,admission_number,class_id) VALUES($1,'TST-001',$2) RETURNING id",[schoolA,classA]);learnerA=la.rows[0].id;
   await a.query("SAVEPOINT cross_school_1");
-  await a.query("SAVEPOINT cross_school_1");
   await assert.rejects(()=>a.query("INSERT INTO attendance(school_id,learner_id,attendance_date,status,recorded_by) VALUES($1,$2,'2026-01-01','present',$3)",[schoolB,learnerA,userA]));
   await a.query("ROLLBACK TO SAVEPOINT cross_school_1");
   await a.query("SAVEPOINT cross_school_2");
