@@ -1,5 +1,5 @@
 const loginPanel = document.getElementById("login-panel");
-const dashboard = document.getElementById("dashboard");
+const dashboard = document.getElementById("dashboard");\nconst resetPanel=document.getElementById("reset-panel");
 const message = document.getElementById("login-message");
 let csrfToken = "";
 async function api(url, options = {}) {
@@ -17,7 +17,7 @@ window.schoolApi=api;
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 }
-function showLogin() { loginPanel.hidden = false; dashboard.hidden = true; }
+function showLogin() { loginPanel.hidden = false; dashboard.hidden = true; if(resetPanel)resetPanel.hidden=true; }
 async function showDashboard(user) {
   loginPanel.hidden = true; dashboard.hidden = false; window.dispatchEvent(new CustomEvent("portal-ready",{detail:user}));
   document.getElementById("welcome").textContent = user.name + " · " + user.role.replaceAll("_", " ");
@@ -63,7 +63,12 @@ if (learnerForm) learnerForm.addEventListener("submit", async event => {
   const form = new FormData(learnerForm);
   target.textContent = "Saving learner…";
   try {
-    await api("/api/portal/learners", { method:"POST", body:JSON.stringify({ admissionNumber:form.get("admissionNumber"), guardianName:form.get("guardianName"), guardianPhone:form.get("guardianPhone") }) });
+    await api("/api/portal/learners", { method:"POST", body:JSON.stringify({ admissionNumber:form.get("admissionNumber"), fullName:form.get("fullName"), gender:form.get("gender"), admissionDate:form.get("admissionDate")||null, dateOfBirth:form.get("dateOfBirth")||null, guardianName:form.get("guardianName"), guardianPhone:form.get("guardianPhone") }) });
     learnerForm.reset(); target.textContent = "Learner registered successfully."; await loadLearners();
   } catch (error) { target.textContent = error.message; }
 });
+
+document.getElementById("forgot-toggle")?.addEventListener("click",()=>{const f=document.getElementById("forgot-form");f.hidden=!f.hidden;});
+document.getElementById("forgot-form")?.addEventListener("submit",async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));const msg=document.getElementById("forgot-message");msg.textContent="Requesting reset…";try{const r=await fetch("/api/auth/password-reset/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});const v=await r.json();msg.textContent=v.message||"If the account exists, instructions will be sent.";}catch{msg.textContent="Unable to submit request. Try again later."; }});
+document.getElementById("reset-form")?.addEventListener("submit",async e=>{e.preventDefault();const token=new URLSearchParams(location.search).get("reset");const password=new FormData(e.currentTarget).get("password");const msg=document.getElementById("reset-message");msg.textContent="Updating…";try{const r=await fetch("/api/auth/password-reset/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password})});const v=await r.json();if(!r.ok)throw new Error(v.error||"Reset failed.");msg.textContent=v.message;history.replaceState(null,"","/portal");resetPanel.hidden=true;loginPanel.hidden=false;}catch(err){msg.textContent=err.message;}});
+const resetToken=new URLSearchParams(location.search).get("reset");if(resetToken){loginPanel.hidden=true;dashboard.hidden=true;resetPanel.hidden=false;}
