@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS staff_assignments (
   school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
   staff_user_id UUID NOT NULL,
   class_id UUID NOT NULL,
-  subject_id UUID,
+  subject_id UUID NOT NULL,
   PRIMARY KEY(staff_user_id,class_id,subject_id),
   FOREIGN KEY(staff_user_id,school_id) REFERENCES users(id,school_id) ON DELETE CASCADE,
   FOREIGN KEY(class_id,school_id) REFERENCES classes(id,school_id) ON DELETE CASCADE,
