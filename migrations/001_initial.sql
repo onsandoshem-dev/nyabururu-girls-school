@@ -97,7 +97,8 @@ CREATE TABLE IF NOT EXISTS attendance (
   recorded_by UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (learner_id, attendance_date),
-  FOREIGN KEY (learner_id, school_id) REFERENCES learners(id, school_id) ON DELETE CASCADE
+  FOREIGN KEY (learner_id, school_id) REFERENCES learners(id, school_id) ON DELETE CASCADE,
+  FOREIGN KEY (recorded_by, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT
 );
 CREATE TABLE IF NOT EXISTS fee_invoices (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -119,7 +120,8 @@ CREATE TABLE IF NOT EXISTS fee_payments (
   reference TEXT,
   received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   received_by UUID,
-  FOREIGN KEY (invoice_id, school_id) REFERENCES fee_invoices(id, school_id) ON DELETE CASCADE
+  FOREIGN KEY (invoice_id, school_id) REFERENCES fee_invoices(id, school_id) ON DELETE CASCADE,
+  FOREIGN KEY (received_by, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT
 );
 CREATE TABLE IF NOT EXISTS assessments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -130,8 +132,10 @@ CREATE TABLE IF NOT EXISTS assessments (
   assessment_date DATE,
   max_score NUMERIC(8,2) NOT NULL CHECK (max_score > 0),
   created_by UUID,
+  UNIQUE (id, school_id),
   FOREIGN KEY (class_id, school_id) REFERENCES classes(id, school_id) ON DELETE CASCADE,
-  FOREIGN KEY (subject_id, school_id) REFERENCES subjects(id, school_id) ON DELETE CASCADE
+  FOREIGN KEY (subject_id, school_id) REFERENCES subjects(id, school_id) ON DELETE CASCADE,
+  FOREIGN KEY (created_by, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT
 );
 CREATE TABLE IF NOT EXISTS assessment_results (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -141,7 +145,8 @@ CREATE TABLE IF NOT EXISTS assessment_results (
   score NUMERIC(8,2) NOT NULL CHECK (score >= 0),
   remarks TEXT,
   UNIQUE (assessment_id, learner_id),
-  FOREIGN KEY (learner_id, school_id) REFERENCES learners(id, school_id) ON DELETE CASCADE
+  FOREIGN KEY (learner_id, school_id) REFERENCES learners(id, school_id) ON DELETE CASCADE,
+  FOREIGN KEY (assessment_id, school_id) REFERENCES assessments(id, school_id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS announcements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -150,7 +155,8 @@ CREATE TABLE IF NOT EXISTS announcements (
   body TEXT NOT NULL,
   audience TEXT NOT NULL DEFAULT 'all' CHECK (audience IN ('all','staff','learners','parents')),
   published_at TIMESTAMPTZ,
-  created_by UUID
+  created_by UUID,
+  FOREIGN KEY (created_by, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
