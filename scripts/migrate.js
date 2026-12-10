@@ -5,7 +5,7 @@ if(!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSLMODE==="disable"?false:{rejectUnauthorized:false},max:1});
 async function main(){
  const dir=path.join(__dirname,"../migrations");
- const files=fs.readdirSync(dir).filter(f=>/^\\d+_.*\\.sql$/.test(f)).sort();
+ const files=fs.readdirSync(dir).filter(f=>/^\d+_.*\.sql$/.test(f)).sort();
  for(const file of files){
   const version=file.startsWith("001_")?"001_initial_school_platform":file.startsWith("002_")?"002_operational_modules":file;
   const client=await pool.connect();
