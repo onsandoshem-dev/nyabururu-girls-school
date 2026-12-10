@@ -5,7 +5,7 @@
   "description": "Independent public website and school management portal for Nyabururu Girls Senior School",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/portal.js && node --check scripts/migrate.js && node --check scripts/bootstrap-admin.js && node scripts/check-schema.js",
+    "check": "node --check server.js && node --check public/portal.js && node --check public/portal-modules.js && node --check scripts/migrate.js && node --check scripts/bootstrap-admin.js && node scripts/check-schema.js",
     "migrate": "node scripts/migrate.js",
     "bootstrap-admin": "node scripts/bootstrap-admin.js",
     "test": "node --test",
