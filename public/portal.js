@@ -13,12 +13,12 @@ async function refreshCsrf() {
   const data = await api("/api/auth/csrf");
   csrfToken = data.csrfToken;
 }
-function escapeHtml(value) {
+window.schoolApi=api;\nfunction escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 }
 function showLogin() { loginPanel.hidden = false; dashboard.hidden = true; }
 async function showDashboard(user) {
-  loginPanel.hidden = true; dashboard.hidden = false;
+  loginPanel.hidden = true; dashboard.hidden = false; window.dispatchEvent(new CustomEvent("portal-ready",{detail:user}));
   document.getElementById("welcome").textContent = user.name + " · " + user.role.replaceAll("_", " ");
   if (["learner","parent"].includes(user.role)) {
     document.getElementById("stats").innerHTML = '<p class="muted">Your personal workspace is being prepared. School records are not shown in this account view yet.</p>';
