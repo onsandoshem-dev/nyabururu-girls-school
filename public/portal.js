@@ -29,7 +29,7 @@ async function showDashboard(user) {
 document.getElementById("login-form").addEventListener("submit", async event => {
   event.preventDefault(); message.textContent = "Signing in…";
   const form = new FormData(event.currentTarget);
-  try { await api("/api/auth/login", { method:"POST", body:JSON.stringify({ email:form.get("email"), password:form.get("password") }) }); await refreshCsrf(); const me = await api("/api/auth/me"); await showDashboard(me.user); }
+  try { await api("/api/auth/login", { method:"POST", body:JSON.stringify({ schoolCode:form.get("schoolCode"), email:form.get("email"), password:form.get("password") }) }); await refreshCsrf(); const me = await api("/api/auth/me"); await showDashboard(me.user); }
   catch (error) { message.textContent = error.message; }
 });
 document.getElementById("logout").addEventListener("click", async () => {
