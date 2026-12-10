@@ -15,7 +15,7 @@ const equal=(a,b)=>{if(!a||!b)return false;const x=Buffer.from(a),y=Buffer.from(
 const cookieOpts={httpOnly:true,secure:production,sameSite:"strict",path:"/"};
 const csrfOpts={httpOnly:false,secure:production,sameSite:"strict",path:"/"};
 app.disable("x-powered-by");app.set("trust proxy",1);
-app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'"],imgSrc:["'self'","data:","https://images.unsplash.com"],connectSrc:["'self'"],objectSrc:["'none'"],frameAncestors:["'none'"],upgradeInsecureRequests:production?[]:null}}}));
+app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],imgSrc:["'self'","data:","https://images.unsplash.com"],connectSrc:["'self'"],objectSrc:["'none'"],frameAncestors:["'none'"],upgradeInsecureRequests:production?[]:null}}}));
 app.use(express.json({limit:"32kb"}));app.use(cookieParser());
 app.use(express.static(root,{index:"index.html",dotfiles:"deny",etag:true,maxAge:production?"1h":0}));
 const csrfCheck=(req,res,next)=>{if(!equal(req.cookies[CSRF],req.get("x-csrf-token")))return res.status(403).json({error:"Security token missing or invalid. Refresh and try again."});next();};
