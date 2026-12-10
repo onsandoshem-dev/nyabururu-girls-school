@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-ALTER TABLE audit_logs ADD CONSTRAINT audit_actor_school_fk FOREIGN KEY (actor_user_id, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT;
+DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='audit_actor_school_fk') THEN ALTER TABLE audit_logs ADD CONSTRAINT audit_actor_school_fk FOREIGN KEY (actor_user_id, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT; END IF; END $;
 CREATE INDEX IF NOT EXISTS audit_school_created_idx ON audit_logs(school_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS classes (
