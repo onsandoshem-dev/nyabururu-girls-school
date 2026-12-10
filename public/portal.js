@@ -1,5 +1,6 @@
 const loginPanel = document.getElementById("login-panel");
-const dashboard = document.getElementById("dashboard");\nconst resetPanel=document.getElementById("reset-panel");
+const dashboard = document.getElementById("dashboard");
+const resetPanel=document.getElementById("reset-panel");
 const message = document.getElementById("login-message");
 let csrfToken = "";
 async function api(url, options = {}) {
