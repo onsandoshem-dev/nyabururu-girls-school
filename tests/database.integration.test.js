@@ -1,0 +1,24 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const {Pool}=require("pg");
+const url=process.env.TEST_DATABASE_URL;
+test("school data relationships are isolated by school", {skip:!url}, async t=>{
+ const pool=new Pool({connectionString:url,ssl:process.env.PGSSLMODE==="disable"?false:{rejectUnauthorized:false},max:2});
+ const a=await pool.connect(),b=await pool.connect();
+ let schoolA,schoolB,userA,classA,learnerA;
+ try{
+  await a.query("BEGIN");
+  const sa=await a.query("INSERT INTO schools(name,code) VALUES('Test School A','TSTA') RETURNING id");schoolA=sa.rows[0].id;
+  const sb=await a.query("INSERT INTO schools(name,code) VALUES('Test School B','TSTB') RETURNING id");schoolB=sb.rows[0].id;
+  const ua=await a.query("INSERT INTO users(school_id,full_name,email,password_hash,role) VALUES($1,'Admin A','a@test.invalid','hash','school_admin') RETURNING id",[schoolA]);userA=ua.rows[0].id;
+  const ca=await a.query("INSERT INTO classes(school_id,name,academic_year) VALUES($1,'Grade 10',2026) RETURNING id",[schoolA]);classA=ca.rows[0].id;
+  const la=await a.query("INSERT INTO learners(school_id,admission_number,class_id) VALUES($1,'TST-001',$2) RETURNING id",[schoolA,classA]);learnerA=la.rows[0].id;
+  await assert.rejects(()=>a.query("INSERT INTO attendance(school_id,learner_id,attendance_date,status,recorded_by) VALUES($1,$2,'2026-01-01','present',$3)",[schoolB,learnerA,userA]));
+  await assert.rejects(()=>a.query("INSERT INTO learners(school_id,admission_number,class_id) VALUES($1,'TST-002',$2)",[schoolB,classA]));
+  await assert.rejects(()=>a.query("INSERT INTO parent_links(school_id,parent_user_id,learner_id) VALUES($1,$2,$3)",[schoolB,userA,learnerA]));
+  const count=await a.query("SELECT count(*)::int n FROM learners WHERE school_id=$1",[schoolA]);
+  assert.equal(count.rows[0].n,1);
+  await a.query("ROLLBACK");
+ }catch(error){await a.query("ROLLBACK").catch(()=>{});throw error;}
+ finally{a.release();b.release();await pool.end();}
+});
