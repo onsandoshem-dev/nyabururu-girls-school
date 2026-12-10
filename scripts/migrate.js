@@ -7,7 +7,7 @@ async function main(){
  const dir=path.join(__dirname,"../migrations");
  const files=fs.readdirSync(dir).filter(f=>/^\d+_.*\.sql$/.test(f)).sort();
  for(const file of files){
-  const version=file.startsWith("001_")?"001_initial_school_platform":file.startsWith("002_")?"002_operational_modules":file;
+  const version=file.startsWith("001_")?"001_initial_school_platform":file.startsWith("002_")?"002_operational_modules":file.startsWith("003_")?"003_admissions_enrichment":file;
   const client=await pool.connect();
   try{
    await client.query("BEGIN");
