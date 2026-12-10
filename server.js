@@ -6,7 +6,7 @@ const root = path.join(__dirname, "public");
 const mime = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
 const server = http.createServer((req, res) => {
   const pathname = new URL(req.url, "http://localhost").pathname;
-  const requested = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const requested = pathname === "/" ? "index.html" : pathname === "/portal" ? "portal.html" : pathname.replace(/^\/+/, "");
   const file = path.resolve(root, requested);
   if (!file.startsWith(root + path.sep) && file !== path.join(root, "index.html")) {
     res.writeHead(403); return res.end("Forbidden");
