@@ -36,13 +36,14 @@ CREATE INDEX IF NOT EXISTS users_school_role_idx ON users(school_id, role);
 CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGSERIAL PRIMARY KEY,
   school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
-  actor_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  actor_user_id UUID,
   action TEXT NOT NULL,
   entity_type TEXT NOT NULL,
   entity_id TEXT,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE audit_logs ADD CONSTRAINT audit_actor_school_fk FOREIGN KEY (actor_user_id, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT;
 CREATE INDEX IF NOT EXISTS audit_school_created_idx ON audit_logs(school_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS classes (
@@ -74,8 +75,8 @@ CREATE TABLE IF NOT EXISTS learners (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (school_id, admission_number),
   UNIQUE (id, school_id),
-  FOREIGN KEY (user_id, school_id) REFERENCES users(id, school_id) ON DELETE SET NULL,
-  FOREIGN KEY (class_id, school_id) REFERENCES classes(id, school_id) ON DELETE SET NULL
+  FOREIGN KEY (user_id, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT,
+  FOREIGN KEY (class_id, school_id) REFERENCES classes(id, school_id) ON DELETE RESTRICT
 );
 CREATE TABLE IF NOT EXISTS staff_profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -93,7 +94,7 @@ CREATE TABLE IF NOT EXISTS attendance (
   learner_id UUID NOT NULL,
   attendance_date DATE NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('present','absent','late','excused')),
-  recorded_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  recorded_by UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (learner_id, attendance_date),
   FOREIGN KEY (learner_id, school_id) REFERENCES learners(id, school_id) ON DELETE CASCADE
@@ -117,7 +118,7 @@ CREATE TABLE IF NOT EXISTS fee_payments (
   amount_cents BIGINT NOT NULL CHECK (amount_cents > 0),
   reference TEXT,
   received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  received_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  received_by UUID,
   FOREIGN KEY (invoice_id, school_id) REFERENCES fee_invoices(id, school_id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS assessments (
@@ -128,14 +129,14 @@ CREATE TABLE IF NOT EXISTS assessments (
   title TEXT NOT NULL,
   assessment_date DATE,
   max_score NUMERIC(8,2) NOT NULL CHECK (max_score > 0),
-  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_by UUID,
   FOREIGN KEY (class_id, school_id) REFERENCES classes(id, school_id) ON DELETE CASCADE,
   FOREIGN KEY (subject_id, school_id) REFERENCES subjects(id, school_id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS assessment_results (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
-  assessment_id UUID NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+  assessment_id UUID NOT NULL,
   learner_id UUID NOT NULL,
   score NUMERIC(8,2) NOT NULL CHECK (score >= 0),
   remarks TEXT,
@@ -149,7 +150,7 @@ CREATE TABLE IF NOT EXISTS announcements (
   body TEXT NOT NULL,
   audience TEXT NOT NULL DEFAULT 'all' CHECK (audience IN ('all','staff','learners','parents')),
   published_at TIMESTAMPTZ,
-  created_by UUID REFERENCES users(id) ON DELETE SET NULL
+  created_by UUID
 );
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
