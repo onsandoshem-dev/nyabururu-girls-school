@@ -1,24 +1,25 @@
 # Nyabururu Girls Senior School
 
-Independent website and school-management platform.
+Independent public website and school-management portal. This repository is separate from SmartExam CBE and SmartSchool CBE.
 
-## Current foundation
-- Responsive public-facing school website.
-- Mobile navigation and contact enquiry handoff.
-- Portal landing page reserved for authenticated role-based access.
-- Minimal Node.js HTTP server; no credentials or student data are collected.
+## Local setup
+1. Install Node.js 20 or newer.
+2. Run `npm install`.
+3. Configure `DATABASE_URL`, `SESSION_SECRET` (at least 32 characters) and `NODE_ENV=production` in the hosting dashboard. Never commit secrets.
+4. Apply the schema with `npm run migrate`.
+5. Set `SCHOOL_NAME`, `SCHOOL_CODE`, `ADMIN_NAME`, `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` (at least 12 characters), then run `npm run bootstrap-admin`. Remove the bootstrap password from the environment after use.
+6. Start with `npm start`.
 
-## Run locally
-Requires Node.js 20 or newer.
+## Current implementation
+- Responsive public website and secure portal sign-in page.
+- School-code plus email authentication.
+- PostgreSQL schema for schools, users, learners, staff, classes, subjects, attendance, fee invoices/payments, assessments/results, announcements, sessions and audit logs.
+- School-scoped foreign keys to prevent cross-school references.
+- Password hashing, signed HttpOnly sessions, CSRF double-submit protection, login rate limiting and role checks.
+- Staff summary endpoint scoped to the authenticated user's school.
+- `/api/health` and `/api/ready` health/readiness endpoints.
 
-```bash
-npm start
-```
+## Release boundary
+The hosted portal does not accept sign-ins until PostgreSQL and a strong `SESSION_SECRET` are configured, migrations are applied and the first administrator is bootstrapped. No database, paid resource, domain or real school-user data has been provisioned by this code change. Admissions, full user administration, password reset, full finance and attendance workflows, parent/learner dashboards, reporting, backups and recovery tests remain outstanding. Do not enter real learner data until these modules and privacy controls are completed and verified.
 
-Open http://localhost:3000.
-
-## Planned portal modules
-Administration, staff and teacher management, student records, parent/guardian access, admissions, attendance, CBC/Senior School academics, examinations, report cards, finance, communications, audit logs and reporting.
-
-## Security and content
-Authentication, authorization, database persistence, backups and audit logging must be implemented and tested before collecting real school or learner data. Public-facing school facts and contact details must be confirmed by the school before production publication. Never commit secrets or real student records.
+Use a separate staging database for tests. Never commit credentials, student information or database dumps. Configure automated backups and test restoration before production use. Confirm official school logo, contact details, photos and public information before launch.
