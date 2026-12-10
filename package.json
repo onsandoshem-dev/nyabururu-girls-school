@@ -1,7 +1,23 @@
 {
-  "name":"nyabururu-girls-school","version":"0.2.0","private":true,
-  "description":"Independent public website and school management portal for Nyabururu Girls Senior School",
-  "scripts":{"start":"node server.js","check":"node --check server.js && node --check public/portal.js","migrate":"node scripts/migrate.js","bootstrap-admin":"node scripts/bootstrap-admin.js"},
-  "engines":{"node":">=20"},
-  "dependencies":{"bcryptjs":"^2.4.3","cookie-parser":"^1.4.7","express":"^4.21.2","express-rate-limit":"^7.5.0","helmet":"^8.0.0","pg":"^8.13.1"}
+  "name": "nyabururu-girls-school",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Independent public website and school management portal for Nyabururu Girls Senior School",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check public/portal.js && node --check scripts/migrate.js && node --check scripts/bootstrap-admin.js && node scripts/check-schema.js",
+    "migrate": "node scripts/migrate.js",
+    "bootstrap-admin": "node scripts/bootstrap-admin.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "pg": "^8.13.1"
+  }
 }
