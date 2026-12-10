@@ -1,0 +1,8 @@
+{
+  "name": "nyabururu-girls-school",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Official website and school management portal for Nyabururu Girls Senior School",
+  "scripts": { "start": "node server.js", "check": "node --check server.js" },
+  "engines": { "node": ">=20" }
+}
