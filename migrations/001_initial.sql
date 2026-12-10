@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS fee_invoices (
   status TEXT NOT NULL DEFAULT 'unpaid' CHECK (status IN ('unpaid','partial','paid','void')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (school_id, invoice_number),
+  UNIQUE (id, school_id),
   FOREIGN KEY (learner_id, school_id) REFERENCES learners(id, school_id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS fee_payments (
