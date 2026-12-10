@@ -35,10 +35,10 @@ app.get("/api/health",(req,res)=>res.json({status:"ok",service:"Nyabururu Girls 
 app.get("/api/ready",async(req,res)=>{if(!pool||!secret||secret.length<32)return res.status(503).json({status:"not_ready",reason:"Database or session secret not configured"});try{await pool.query("SELECT 1 FROM schema_migrations LIMIT 1");res.json({status:"ready"});}catch{res.status(503).json({status:"not_ready",reason:"Database migration not applied"});}});
 app.get("/api/auth/csrf",(req,res)=>{const token=crypto.randomBytes(32).toString("base64url");res.cookie(CSRF,token,{...csrfOpts,maxAge:30*60*1000});res.set("Cache-Control","no-store").json({csrfToken:token});});
 app.post("/api/auth/login",limiter,csrfCheck,dbReady,async(req,res)=>{
- const email=String(req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
+ const schoolCode=String(req.body.schoolCode||"").trim().toUpperCase(),email=String(req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!password||password.length>256)return res.status(400).json({error:"Enter a valid email and password."});
  try{
-  const q=await pool.query("SELECT id,school_id,full_name,email,password_hash,role FROM users WHERE lower(email)=$1 AND active=TRUE LIMIT 2",[email]);
+  const q=await pool.query("SELECT u.id,u.school_id,u.full_name,u.email,u.password_hash,u.role FROM users u JOIN schools sc ON sc.id=u.school_id WHERE upper(sc.code)=$1 AND lower(u.email)=$2 AND u.active=TRUE LIMIT 2",[schoolCode,email]);
   const user=q.rowCount===1?q.rows[0]:null;
   const valid=user?await bcrypt.compare(password,user.password_hash):false;
   if(!valid)return res.status(401).json({error:"Email or password is incorrect."});
