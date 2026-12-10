@@ -13,7 +13,8 @@ async function refreshCsrf() {
   const data = await api("/api/auth/csrf");
   csrfToken = data.csrfToken;
 }
-window.schoolApi=api;\nfunction escapeHtml(value) {
+window.schoolApi=api;
+function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 }
 function showLogin() { loginPanel.hidden = false; dashboard.hidden = true; }
