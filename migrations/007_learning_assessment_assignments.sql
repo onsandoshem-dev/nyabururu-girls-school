@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS learning_quizzes (
   FOREIGN KEY (created_by,school_id) REFERENCES users(id,school_id) ON DELETE RESTRICT,
   UNIQUE (id,school_id)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS learning_quizzes_school_title_grade_uidx ON learning_quizzes(school_id,title,grade);
 CREATE INDEX IF NOT EXISTS learning_quizzes_public_idx ON learning_quizzes(school_id,published,grade,subject);
 CREATE TABLE IF NOT EXISTS quiz_attempts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
