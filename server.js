@@ -147,8 +147,10 @@ app.get("/downloads/:file", (req,res)=>{const doc=revisionPdfs[req.params.file];
 app.get("/study",(req,res)=>res.sendFile(path.join(root,"study.html")));
 app.get("/learning",(req,res)=>res.sendFile(path.join(root,"learning.html")));
 
-app.get("/portal",(req,res)=>res.sendFile(path.join(root,"portal.html")));
-app.get("/portal.html",(req,res)=>res.sendFile(path.join(root,"portal.html")));
+app.get("/portal",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
+app.get("/staff-login",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
+app.get("/school-login",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
+app.get("/portal.html",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
 app.get("/api/*",(req,res)=>res.status(404).json({error:"API route not found."}));
 app.use((err,req,res,next)=>{console.error("Request error:",err.message);res.status(500).json({error:"An unexpected server error occurred."});});
 const server=app.listen(Number(process.env.PORT||3000),"0.0.0.0",()=>console.log("Nyabururu Girls website listening"));
