@@ -34,9 +34,9 @@ Use a separate staging database for tests. Never commit credentials, student inf
 - Apply schema changes with `npm run migrate` before deploying code that depends on new migrations.
 
 ## Senior School Learning Expansion
-- The library catalogue includes 40 KICD Senior School learning areas across Grades 10, 11 and 12. Catalogue entries link to the official KICD directory and are curriculum references, not school-authored notes.
+- The library catalogue covers 41 Senior School learning areas across Grades 10, 11 and 12. It includes official KICD curriculum references plus 123 original school-prepared downloadable starter revision guides (41 per grade). These guides are not official KICD/KNEC publications and should be reviewed and expanded by subject departments against the exact grade and pathway design.
 - Selected Biology, Chemistry and Physics demonstration videos link to BBC Teach and FuseSchool publishers.
-- Original Grade 10 Physics, Chemistry and General Science revision PDFs are available from `/downloads/`.
+- Original Grade 10 Physics, Chemistry and General Science revision PDFs are available from `/downloads/`; subject-specific PDFs are available at `/downloads/grade-10/<subject>.pdf`, `/downloads/grade-11/<subject>.pdf` and `/downloads/grade-12/<subject>.pdf`.
 - `/study` provides auto-marked multiple-choice practice, teacher-created quizzes and class assignments, learner submissions, teacher marking and progress summaries.
-- Apply migrations 007–009 with `npm run migrate` before using the new study APIs. Teacher assignments require valid staff class/subject assignments; learners need an active learner profile linked to their portal user.
+- Apply migrations 007–010 with `npm run migrate` before using the expanded study library. Teacher assignments require valid staff class/subject assignments; learners need an active learner profile linked to their portal user.
 - Quiz scoring is automatic for single-answer multiple-choice questions. Written assignments are teacher-marked; no AI marking is implied.
