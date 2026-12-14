@@ -16,6 +16,7 @@ document.addEventListener("portal-ready", async event => {
  if(["school_admin","registrar"].includes(user.role)){
   markup+=section("staff-area","Staff directory",'<form id="staff-create"><input name="fullName" placeholder="Full name" required><input name="email" type="email" placeholder="Email" required><input name="staffNumber" placeholder="Staff number" required><input name="department" placeholder="Department"><select name="role"><option>teacher</option><option>registrar</option><option>finance</option></select><input name="password" type="password" minlength="12" placeholder="Temporary password (12+)" required><button>Add staff</button></form><p id="staff-status"></p><div id="staff-items"></div>');
   markup+=section("learner-area","Learner register",'<div id="learner-items"></div>');
+  markup+=section("parent-requests","Parent registration approvals",'<p>Review parent requests before granting access.</p><div id="parent-request-items">Loading…</div>');
  }
  if(["school_admin","finance"].includes(user.role)){
   markup+=section("fee-area","Fee management",'<form id="invoice-create"><input name="learnerId" placeholder="Learner ID" required><input name="invoiceNumber" placeholder="Invoice number" required><input name="amountKes" type="number" min="1" step=".01" placeholder="Amount KES" required><button>Create invoice</button></form><form id="payment-create"><input name="invoiceId" placeholder="Invoice ID" required><input name="amountKes" type="number" min=".01" step=".01" placeholder="Payment KES" required><input name="reference" placeholder="Receipt reference"><button>Record payment</button></form><p id="fee-status"></p><div id="fee-items"></div>');
@@ -45,4 +46,32 @@ document.addEventListener("portal-ready", async event => {
  }
  document.getElementById("report-refresh")?.addEventListener("click",loadReports);
  if(document.getElementById("report-items"))await loadReports();
+ if(["school_admin","registrar"].includes(user.role)){
+  const target=document.getElementById("parent-request-items");
+  const loadRequests=async()=>{
+   try{
+    const data=await call("/api/portal/registration-requests");
+    target.replaceChildren();
+    for(const r of (data.requests||[])){
+     const row=document.createElement("article");
+     const details=document.createElement("p");
+     details.textContent=[r.full_name,r.email,r.phone,r.relationship+" of "+r.learner_name,r.admission_number].join(" · ");
+     row.appendChild(details);
+     for(const decision of ["approve","reject"]){
+      const button=document.createElement("button");button.type="button";button.textContent=decision==="approve"?"Approve":"Reject";
+      button.addEventListener("click",async()=>{
+       button.disabled=true;
+       try{const result=await call("/api/portal/registration-requests/"+encodeURIComponent(r.id)+"/decision","POST",{decision});await loadRequests();window.alert(result.message);}
+       catch(error){button.disabled=false;window.alert(error.message);}
+      });
+      row.appendChild(button);
+     }
+     target.appendChild(row);
+    }
+    if(!(data.requests||[]).length)target.textContent="No pending parent requests.";
+   }catch(error){target.textContent=error.message;}
+  };
+  if(target)await loadRequests();
+ }
+
 });
