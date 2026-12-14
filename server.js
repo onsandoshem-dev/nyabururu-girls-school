@@ -82,36 +82,105 @@ app.post("/api/portal/announcements",dbReady,csrfCheck,userRequired,roles("schoo
 
 
 const registrationLimiter=rateLimit({windowMs:60*60*1000,limit:5,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many registration attempts. Try again later."}});
-const cleanPhone=v=>String(v||"").replace(/\\D/g,"");
-app.post("/api/registration/student",registrationLimiter,csrfCheck,dbReady,async(req,res)=>{
- const code=String(req.body.schoolCode||"").trim().toUpperCase(),admission=String(req.body.admissionNumber||"").trim(),dob=String(req.body.dateOfBirth||""),phone=cleanPhone(req.body.guardianPhone),email=String(req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
- if(!code||admission.length<2||!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob)||phone.length<9||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||password.length<12||password.length>256)return res.status(400).json({error:"Check the school code, admission details, guardian phone, email and password (12+ characters)."});
+const otpSendLimiter=rateLimit({windowMs:15*60*1000,limit:3,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many code requests. Wait before trying again."}});
+const cleanPhone=v=>String(v||"").replace(/\D/g,"");
+function kenyaE164(value){
+ const d=cleanPhone(value);
+ if(d.length===10&&d.startsWith("0"))return "+254"+d.slice(1);
+ if(d.length===9)return "+254"+d;
+ if(d.length===12&&d.startsWith("254"))return "+"+d;
+ return null;
+}
+async function sendRegistrationOtp(phone,otp){
+ const username=process.env.AT_ENV==="sandbox"?"sandbox":process.env.AT_USERNAME;
+ const apiKey=process.env.AT_API_KEY;
+ const sender=process.env.AT_SENDER_ID;
+ const sandbox=process.env.AT_ENV==="sandbox";
+ if(!username||!apiKey||(!sandbox&&!sender))throw new Error("SMS provider is not configured.");
+ const params=new URLSearchParams({username,to:phone,message:"Nyabururu Girls portal verification code: "+otp+". It expires in 10 minutes. Do not share this code."});
+ if(sender)params.set("from",sender);
+ const response=await fetch(sandbox?"https://api.sandbox.africastalking.com/version1/messaging":"https://api.africastalking.com/version1/messaging",{
+  method:"POST",headers:{"apiKey":apiKey,"Accept":"application/json","Content-Type":"application/x-www-form-urlencoded"},body:params
+ });
+ const data=await response.json().catch(()=>({}));
+ const recipients=data.SMSMessageData?.Recipients||[];
+ if(!response.ok||!recipients.some(x=>[100,101,102].includes(Number(x.statusCode))))throw new Error("SMS provider did not accept the OTP message.");
+}
+app.post("/api/registration/send-otp",otpSendLimiter,csrfCheck,dbReady,async(req,res)=>{
+ const purpose=String(req.body.purpose||""),code=String(req.body.schoolCode||"").trim().toUpperCase(),admission=String(req.body.admissionNumber||"").trim(),dob=String(req.body.dateOfBirth||""),provided=kenyaE164(req.body.phone);
+ if(!["student_activation","parent_registration"].includes(purpose)||!code||admission.length<2||!provided||(purpose==="student_activation"&&!/^\d{4}-\d{2}-\d{2}$/.test(dob)))return res.status(400).json({error:"Enter the required school and admission details and a valid Kenyan phone number."});
+ try{
+  const params=[code,admission,cleanPhone(provided)];
+  const query=purpose==="student_activation"
+   ? await pool.query("SELECT l.id,l.school_id,l.user_id,l.guardian_phone FROM learners l JOIN schools s ON s.id=l.school_id WHERE upper(s.code)=$1 AND upper(l.admission_number)=upper($2) AND l.date_of_birth=$4::date AND regexp_replace(COALESCE(l.guardian_phone,''),'[^0-9]','','g')=$3",[...params,dob])
+   : await pool.query("SELECT l.id,l.school_id,l.user_id,l.guardian_phone FROM learners l JOIN schools s ON s.id=l.school_id WHERE upper(s.code)=$1 AND upper(l.admission_number)=upper($2) AND regexp_replace(COALESCE(l.guardian_phone,''),'[^0-9]','','g')=$3",params);
+  if(!query.rowCount|| (purpose==="student_activation"&&query.rows[0].user_id))return res.status(400).json({error:"We could not verify those details. Check with the school office."});
+  const phone=kenyaE164(query.rows[0].guardian_phone);
+  if(!phone||phone!==provided)return res.status(400).json({error:"The phone number must match the guardian number recorded by the school."});
+  const otp=String(crypto.randomInt(0,1000000)).padStart(6,"0");
+  const id=crypto.randomUUID();
+  const hash=digest(otp+"."+id+"."+secret);
+  await pool.query("UPDATE registration_otps SET consumed_at=now() WHERE learner_id=$1 AND purpose=$2 AND consumed_at IS NULL",[query.rows[0].id,purpose]);
+  await pool.query("INSERT INTO registration_otps(id,school_id,learner_id,purpose,phone_e164,otp_hash,expires_at) VALUES($1,$2,$3,$4,$5,$6,now()+interval '10 minutes')",[id,query.rows[0].school_id,query.rows[0].id,purpose,phone,hash]);
+  try{await sendRegistrationOtp(phone,otp);}
+  catch(error){await pool.query("UPDATE registration_otps SET consumed_at=now() WHERE id=$1",[id]);console.error("Registration SMS:",error.message);return res.status(503).json({error:"SMS delivery is not available yet. Please contact the school office."});}
+  res.set("Cache-Control","no-store").json({challengeId:id,message:"A verification code has been sent to the guardian phone number on the school's record. It expires in 10 minutes."});
+ }catch(error){console.error("OTP request:",error.message);res.status(500).json({error:"Could not send a verification code. Please try again later."});}
+});
+app.post("/api/registration/verify-otp",otpSendLimiter,csrfCheck,dbReady,async(req,res)=>{
+ const id=String(req.body.challengeId||""),otp=String(req.body.otp||"").trim();
+ if(!/^[0-9a-f-]{36}$/i.test(id)||!/^\d{6}$/.test(otp))return res.status(400).json({error:"Enter the six-digit verification code."});
  const c=await pool.connect();
  try{
   await c.query("BEGIN");
-  const l=await c.query("SELECT l.id,l.school_id,l.user_id FROM learners l JOIN schools s ON s.id=l.school_id WHERE upper(s.code)=$1 AND upper(l.admission_number)=upper($2) AND l.date_of_birth=$3::date AND regexp_replace(COALESCE(l.guardian_phone,''),'[^0-9]','','g')=$4 FOR UPDATE OF l",[code,admission,dob,phone]);
+  const q=await c.query("SELECT id,otp_hash,attempts,expires_at,verified_at,consumed_at FROM registration_otps WHERE id=$1 FOR UPDATE",[id]);
+  if(!q.rowCount||q.rows[0].consumed_at||q.rows[0].expires_at<=new Date()||q.rows[0].attempts>=5){await c.query("ROLLBACK");return res.status(400).json({error:"This code has expired or cannot be used. Request a new code."});}
+  const valid=equal(q.rows[0].otp_hash,digest(otp+"."+id+"."+secret));
+  if(!valid){await c.query("UPDATE registration_otps SET attempts=attempts+1 WHERE id=$1",[id]);await c.query("COMMIT");return res.status(400).json({error:"Incorrect code. Check the SMS and try again."});}
+  await c.query("UPDATE registration_otps SET verified_at=COALESCE(verified_at,now()) WHERE id=$1",[id]);
+  await c.query("COMMIT");
+  res.set("Cache-Control","no-store").json({verified:true,message:"Phone number verified. You can complete registration."});
+ }catch(error){await c.query("ROLLBACK").catch(()=>{});res.status(500).json({error:"Could not verify the code."});}
+ finally{c.release();}
+});
+app.post("/api/registration/student",registrationLimiter,csrfCheck,dbReady,async(req,res)=>{
+ const code=String(req.body.schoolCode||"").trim().toUpperCase(),admission=String(req.body.admissionNumber||"").trim(),dob=String(req.body.dateOfBirth||""),phone=kenyaE164(req.body.guardianPhone),email=String(req.body.email||"").trim().toLowerCase(),password=String(req.body.password||""),challengeId=String(req.body.challengeId||"");
+ if(!code||admission.length<2||!/^\d{4}-\d{2}-\d{2}$/.test(dob)||!phone||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||password.length>256||!/^[0-9a-f-]{36}$/i.test(challengeId))return res.status(400).json({error:"Check the admission details, verified phone, email and password (12+ characters)."});
+ const c=await pool.connect();
+ try{
+  await c.query("BEGIN");
+  const l=await c.query("SELECT l.id,l.school_id,l.user_id FROM learners l JOIN schools s ON s.id=l.school_id WHERE upper(s.code)=$1 AND upper(l.admission_number)=upper($2) AND l.date_of_birth=$3::date AND regexp_replace(COALESCE(l.guardian_phone,''),'[^0-9]','','g')=regexp_replace($4,'[^0-9]','','g') FOR UPDATE OF l",[code,admission,dob,phone]);
   if(!l.rowCount||l.rows[0].user_id){await c.query("ROLLBACK");return res.status(400).json({error:"The details could not be verified, or this learner account is already activated. Contact the school office."});}
+  const otp=await c.query("SELECT id FROM registration_otps WHERE id=$1 AND school_id=$2 AND learner_id=$3 AND purpose='student_activation' AND phone_e164=$4 AND verified_at IS NOT NULL AND consumed_at IS NULL AND expires_at>now() FOR UPDATE",[challengeId,l.rows[0].school_id,l.rows[0].id,phone]);
+  if(!otp.rowCount){await c.query("ROLLBACK");return res.status(400).json({error:"Verify the guardian phone number first. Request a new code if it has expired."});}
   const exists=await c.query("SELECT 1 FROM users WHERE school_id=$1 AND lower(email)=$2",[l.rows[0].school_id,email]);
   if(exists.rowCount){await c.query("ROLLBACK");return res.status(409).json({error:"This email already has an account at the school. Contact the school office."});}
   const hash=await bcrypt.hash(password,12);
   const u=await c.query("INSERT INTO users(school_id,full_name,email,password_hash,role) SELECT school_id,full_name,$2,$3,'learner' FROM learners WHERE id=$1 RETURNING id",[l.rows[0].id,email,hash]);
   await c.query("UPDATE learners SET user_id=$1 WHERE id=$2",[u.rows[0].id,l.rows[0].id]);
+  await c.query("UPDATE registration_otps SET consumed_at=now() WHERE id=$1",[challengeId]);
   await c.query("COMMIT");
   res.status(201).set("Cache-Control","no-store").json({message:"Student account activated. You can now sign in."});
  }catch(e){await c.query("ROLLBACK").catch(()=>{});res.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"An account already exists for these details.":"Could not activate the student account. Contact the school office."});}
  finally{c.release();}
 });
 app.post("/api/registration/parent-request",registrationLimiter,csrfCheck,dbReady,async(req,res)=>{
- const code=String(req.body.schoolCode||"").trim().toUpperCase(),admission=String(req.body.admissionNumber||"").trim(),fullName=String(req.body.fullName||"").trim(),email=String(req.body.email||"").trim().toLowerCase(),phone=cleanPhone(req.body.phone),relationship=String(req.body.relationship||"Parent").trim().slice(0,40)||"Parent",password=String(req.body.password||"");
- if(!code||admission.length<2||fullName.length<2||fullName.length>120||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||phone.length<9||password.length<12||password.length>256)return res.status(400).json({error:"Check your details and use a password of at least 12 characters."});
+ const code=String(req.body.schoolCode||"").trim().toUpperCase(),admission=String(req.body.admissionNumber||"").trim(),fullName=String(req.body.fullName||"").trim(),email=String(req.body.email||"").trim().toLowerCase(),phone=kenyaE164(req.body.phone),relationship=String(req.body.relationship||"Parent").trim().slice(0,40)||"Parent",password=String(req.body.password||""),challengeId=String(req.body.challengeId||"");
+ if(!code||admission.length<2||fullName.length<2||fullName.length>120||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!phone||password.length<12||password.length>256||!/^[0-9a-f-]{36}$/i.test(challengeId))return res.status(400).json({error:"Check your details and use a password of at least 12 characters."});
+ const c=await pool.connect();
  try{
-  const l=await pool.query("SELECT l.id,l.school_id FROM learners l JOIN schools s ON s.id=l.school_id WHERE upper(s.code)=$1 AND upper(l.admission_number)=upper($2) AND regexp_replace(COALESCE(l.guardian_phone,''),'[^0-9]','','g')=$3",[code,admission,phone]);
-  if(l.rowCount){
-   const hash=await bcrypt.hash(password,12);
-   await pool.query("INSERT INTO parent_registration_requests(school_id,learner_id,full_name,email,phone,password_hash,relationship) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",[l.rows[0].school_id,l.rows[0].id,fullName,email,phone,hash,relationship]);
-  }
+  await c.query("BEGIN");
+  const l=await c.query("SELECT l.id,l.school_id FROM learners l JOIN schools s ON s.id=l.school_id WHERE upper(s.code)=$1 AND upper(l.admission_number)=upper($2) AND regexp_replace(COALESCE(l.guardian_phone,''),'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g') FOR UPDATE OF l",[code,admission,phone]);
+  if(!l.rowCount){await c.query("ROLLBACK");return res.status(202).json({message:"If the details match the school's records, your request will be sent for review."});}
+  const otp=await c.query("SELECT id FROM registration_otps WHERE id=$1 AND school_id=$2 AND learner_id=$3 AND purpose='parent_registration' AND phone_e164=$4 AND verified_at IS NOT NULL AND consumed_at IS NULL AND expires_at>now() FOR UPDATE",[challengeId,l.rows[0].school_id,l.rows[0].id,phone]);
+  if(!otp.rowCount){await c.query("ROLLBACK");return res.status(400).json({error:"Verify the guardian phone number first. Request a new code if it has expired."});}
+  const hash=await bcrypt.hash(password,12);
+  await c.query("INSERT INTO parent_registration_requests(school_id,learner_id,full_name,email,phone,password_hash,relationship) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",[l.rows[0].school_id,l.rows[0].id,fullName,email,phone,hash,relationship]);
+  await c.query("UPDATE registration_otps SET consumed_at=now() WHERE id=$1",[challengeId]);
+  await c.query("COMMIT");
   res.status(202).set("Cache-Control","no-store").json({message:"If the details match the school's records, your request has been sent to the school administrator for review."});
- }catch(e){res.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"A request for this email is already awaiting review.":"Could not submit the request. Please contact the school office."});}
+ }catch(e){await c.query("ROLLBACK").catch(()=>{});res.status(500).json({error:"Could not submit the request. Please contact the school office."});}
+ finally{c.release();}
 });
 app.get("/api/portal/registration-requests",dbReady,userRequired,roles("school_admin","registrar"),async(req,res)=>{
  try{const q=await pool.query("SELECT r.id,r.full_name,r.email,r.phone,r.relationship,r.created_at,l.admission_number,l.full_name AS learner_name FROM parent_registration_requests r JOIN learners l ON l.id=r.learner_id AND l.school_id=r.school_id WHERE r.school_id=$1 AND r.status='pending' ORDER BY r.created_at",[req.user.school_id]);res.set("Cache-Control","no-store").json({requests:q.rows});}
