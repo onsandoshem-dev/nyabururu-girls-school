@@ -74,14 +74,34 @@ document.getElementById("forgot-form")?.addEventListener("submit",async e=>{e.pr
 document.getElementById("reset-form")?.addEventListener("submit",async e=>{e.preventDefault();const token=new URLSearchParams(location.search).get("reset");const password=new FormData(e.currentTarget).get("password");const msg=document.getElementById("reset-message");msg.textContent="Updating…";try{const r=await fetch("/api/auth/password-reset/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password})});const v=await r.json();if(!r.ok)throw new Error(v.error||"Reset failed.");msg.textContent=v.message;history.replaceState(null,"","/portal");resetPanel.hidden=true;loginPanel.hidden=false;}catch(err){msg.textContent=err.message;}});
 const resetToken=new URLSearchParams(location.search).get("reset");if(resetToken){loginPanel.hidden=true;dashboard.hidden=true;resetPanel.hidden=false;}
 
+async function sendRegistrationCode(formId,purpose,buttonId,messageId){
+ const form=document.getElementById(formId),button=document.getElementById(buttonId),target=document.getElementById(messageId);
+ button?.addEventListener("click",async()=>{
+  const data=Object.fromEntries(new FormData(form));
+  target.textContent="Sending SMS code…";button.disabled=true;
+  try{
+   const result=await api("/api/registration/send-otp",{method:"POST",body:JSON.stringify({purpose,schoolCode:data.schoolCode,admissionNumber:data.admissionNumber,dateOfBirth:data.dateOfBirth,phone:data.phone||data.guardianPhone})});
+   form.dataset.challengeId=result.challengeId;target.textContent=result.message;
+  }catch(error){form.dataset.challengeId="";target.textContent=error.message;}
+  finally{button.disabled=false;}
+ });
+}
+sendRegistrationCode("student-activation-form","student_activation","student-send-otp","student-activation-message");
+sendRegistrationCode("parent-registration-form","parent_registration","parent-send-otp","parent-registration-message");
 async function submitPublicRegistration(formId,endpoint,messageId,successFallback){
  const form=document.getElementById(formId);if(!form)return;
  form.addEventListener("submit",async event=>{
-  event.preventDefault();const target=document.getElementById(messageId);target.textContent="Submitting…";
-  const body=Object.fromEntries(new FormData(form));
-  try{const result=await api(endpoint,{method:"POST",body:JSON.stringify(body)});target.textContent=result.message||successFallback;form.reset();}
-  catch(error){target.textContent=error.message;}
+  event.preventDefault();const target=document.getElementById(messageId);target.textContent="Verifying code…";
+  const body=Object.fromEntries(new FormData(form)),challengeId=form.dataset.challengeId;
+  if(!challengeId){target.textContent="First request an SMS verification code.";return;}
+  try{
+   await api("/api/registration/verify-otp",{method:"POST",body:JSON.stringify({challengeId,otp:body.otp})});
+   target.textContent="Phone verified. Completing registration…";
+   body.challengeId=challengeId;
+   const result=await api(endpoint,{method:"POST",body:JSON.stringify(body)});
+   target.textContent=result.message||successFallback;form.reset();form.dataset.challengeId="";
+  }catch(error){target.textContent=error.message;}
  });
 }
 submitPublicRegistration("student-activation-form","/api/registration/student","student-activation-message","Student account activated. You can now sign in.");
-submitPublicRegistration("parent-registration-form","/api/registration/parent-request","parent-registration-message","If the details match the school's records, your request has been sent for review.");
+submitPublicRegistration("parent-registration-form","/api/registration/parent-request","parent-registration-message","Your request has been submitted for school approval.");
