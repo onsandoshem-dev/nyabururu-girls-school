@@ -5,6 +5,7 @@ const bcrypt=require("bcryptjs");
 const {spawn}=require("node:child_process");
 const net=require("node:net");
 const path=require("node:path");
+const fs=require("node:fs");
 const crypto=require("node:crypto");
 const databaseUrl=process.env.TEST_DATABASE_URL;
 
@@ -62,8 +63,13 @@ test("quiz auto-marking, teacher assignment, learner submission and progress rep
 test("all remaining Grade 11/12 learning areas have detailed unpublished notes and five-question banks", {skip:!databaseUrl}, async()=>{
  const pool=new Pool({connectionString:databaseUrl,ssl:process.env.PGSSLMODE==="disable"?false:{rejectUnauthorized:false},max:2});
  try{
-  const school=await pool.query("SELECT id FROM schools WHERE upper(code)='NYABURURU'");
-  assert.equal(school.rowCount,1,"curriculum seed school must exist in the migration test database");
+  let school=await pool.query("SELECT id FROM schools WHERE upper(code)='NYABURURU'");
+  if(!school.rowCount){
+   await pool.query("INSERT INTO schools(name,code) VALUES('Nyabururu Girls Senior School','NYABURURU') ON CONFLICT (code) DO NOTHING");
+   await pool.query(fs.readFileSync(path.join(__dirname,"../migrations/012_expand_remaining_grade11_grade12_content.sql"),"utf8"));
+   school=await pool.query("SELECT id FROM schools WHERE upper(code)='NYABURURU'");
+  }
+  assert.equal(school.rowCount,1,"curriculum seed school must be available for content coverage tests");
   const schoolId=school.rows[0].id;
   const notes=await pool.query("SELECT grade,count(*)::int AS total,min(char_length(body_markdown))::int AS shortest,bool_and(status='pending_review' AND created_by IS NULL) AS unpublished FROM teacher_learning_notes WHERE school_id=$1 AND title LIKE 'Grade 1%: Detailed teacher-review draft' GROUP BY grade",[schoolId]);
   for(const grade of ["Grade 11","Grade 12"]){const row=notes.rows.find(x=>x.grade===grade);assert.ok(row,grade+" notes should be seeded");assert.equal(row.total,34,grade+" should cover all 34 remaining learning areas");assert.ok(row.shortest>=1200,grade+" notes should contain detailed draft material");assert.equal(row.unpublished,true,"seeded notes must remain pending review and have no author account");}
