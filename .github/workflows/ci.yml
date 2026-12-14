@@ -28,6 +28,10 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run check
+      - name: Seed the school used by curriculum content migrations
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO schools(name,code) VALUES ('Nyabururu Girls Senior School','NYABURURU') ON CONFLICT (code) DO NOTHING"
+        env:
+          DATABASE_URL: postgres://test:test@localhost:5432/nyabururu_test
       - name: Run PostgreSQL migrations
         run: npm run migrate
         env:
