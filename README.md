@@ -32,3 +32,11 @@ Use a separate staging database for tests. Never commit credentials, student inf
 - Curated official KICD and KNEC references and original Grade 10 starter notes are seeded by migrations 004–006.
 - The first content set is a starter collection, not a complete set of notes for every subject. Subject departments should review and expand it.
 - Apply schema changes with `npm run migrate` before deploying code that depends on new migrations.
+
+## Senior School Learning Expansion
+- The library catalogue includes 40 KICD Senior School learning areas across Grades 10, 11 and 12. Catalogue entries link to the official KICD directory and are curriculum references, not school-authored notes.
+- Selected Biology, Chemistry and Physics demonstration videos link to BBC Teach and FuseSchool publishers.
+- Original Grade 10 Physics, Chemistry and General Science revision PDFs are available from `/downloads/`.
+- `/study` provides auto-marked multiple-choice practice, teacher-created quizzes and class assignments, learner submissions, teacher marking and progress summaries.
+- Apply migrations 007–009 with `npm run migrate` before using the new study APIs. Teacher assignments require valid staff class/subject assignments; learners need an active learner profile linked to their portal user.
+- Quiz scoring is automatic for single-answer multiple-choice questions. Written assignments are teacher-marked; no AI marking is implied.
