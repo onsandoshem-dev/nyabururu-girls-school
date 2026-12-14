@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS learning_resources (
   created_by UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  FOREIGN KEY (created_by, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT
+  FOREIGN KEY (created_by, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT,
+  UNIQUE (school_id, title, grade)
 );
 CREATE INDEX IF NOT EXISTS learning_resources_public_idx ON learning_resources(school_id, published, grade, subject, created_at DESC);
 CREATE INDEX IF NOT EXISTS learning_resources_creator_idx ON learning_resources(school_id, created_by, created_at DESC);
