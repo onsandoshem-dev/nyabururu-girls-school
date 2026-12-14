@@ -33,8 +33,8 @@ jobs:
         env:
           DATABASE_URL: postgres://test:test@localhost:5432/nyabururu_test
           PGSSLMODE: disable
-      - name: Run database integration tests
-        run: npm run test:db
+      - name: Run database and API integration tests
+        run: npm test
         env:
           TEST_DATABASE_URL: postgres://test:test@localhost:5432/nyabururu_test
           PGSSLMODE: disable

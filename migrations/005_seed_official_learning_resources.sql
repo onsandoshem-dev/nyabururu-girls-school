@@ -1,0 +1,23 @@
+-- Curated official KICD/KNEC starting resources for Nyabururu Girls.
+-- These are links to official curriculum and assessment materials, not reproduced textbook content.
+INSERT INTO learning_resources(school_id,title,description,subject,grade,strand,resource_type,resource_url,published)
+SELECT s.id, v.title, v.description, v.subject, v.grade, v.strand, v.resource_type, v.resource_url, TRUE
+FROM schools s
+CROSS JOIN (VALUES
+('Official Senior School Curriculum Designs (all pathways and subjects)','KICD official curriculum-design library for Grades 10, 11 and 12. Open the relevant grade, pathway and learning area.','All subjects','Grade 10','Curriculum designs','guide','https://kicd.ac.ke/cbc-materials/curriculum-designs/senior-school-designs/'),
+('Grade 10 Physics Curriculum Design — KICD','Official Grade 10 Physics curriculum design. Use it to plan learning outcomes, inquiry activities and practical work.','Physics','Grade 10','Mechanics and Thermal Physics, Waves, Electricity and Magnetism','guide','https://kicd.ac.ke/wp-content/uploads/2024/07/Physics-Grade-10-June-2024.pdf'),
+('Grade 10 Chemistry Curriculum Design — KICD','Official Grade 10 Chemistry curriculum design, including learning outcomes and suggested learning experiences.','Chemistry','Grade 10','Inorganic chemistry, periodic table, chemical reactions','guide','https://kicd.ac.ke/wp-content/uploads/2024/07/Chemistry-Grade-10-June-2024.pdf'),
+('Grade 10 General Science Curriculum Design — KICD','Official Grade 10 General Science design. Includes strands, sub-strands, lesson guidance and learning outcomes.','General Science','Grade 10','Living things, matter and chemical reactions, general physics','guide','https://kicd.ac.ke/wp-content/uploads/2024/07/General-Science-Grade-10-June-2024.pdf'),
+('Approved Grade 10 Course Materials — KICD','KICD list of approved Grade 10 course materials. Check the current addenda before acquiring textbooks.','All subjects','Grade 10','Approved learning materials','guide','https://kicd.ac.ke/wp-content/uploads/2026/01/UPDATED-LIST-OF-APPROVED-GRADE-10-COURSE-BOOKS-PATHWAYS-1.pdf'),
+('Grade 10 Approved Course Materials Addendum — KICD','Additional official KICD Grade 10 approved course-material listing.','All subjects','Grade 10','Approved learning materials','guide','https://kicd.ac.ke/wp-content/uploads/2025/12/DOC-20251216-WA0023.pdf'),
+('KNEC Senior School Competency-Based Assessment rollout circular','Official KNEC circular describing the Senior School CBA framework, assessment hubs and School-Based Assessment arrangements.','All subjects','Grade 10','Competency-based assessment','guide','https://www.knec.ac.ke/wp-content/uploads/2026/05/ROLL-OUT-OF-COMPETECNCY-BASED-ASSESSMENTS-IN-SENIOR-SCHOOL.pdf'),
+('KNEC Senior School Assessment Portal','Official portal for administration of Senior School School-Based Assessments. School credentials are managed by KNEC.','All subjects','Grade 10','School-Based Assessment','other','https://seniorschool.knec.ac.ke/'),
+('KNEC Teacher CBA Self-Paced Learning Portal','KNEC teacher capacity-building portal for competency-based assessment.','Teacher professional learning','Grade 10','Assessment literacy','other','https://cbalms.knec.ac.ke/'),
+('KNEC Guidelines and Schedule for Grade 10 Written Tests 2026','Official KNEC notice and downloadable guidance for Grade 10 written tests. Check KNEC for updates.','All subjects','Grade 10','Written assessment','guide','https://www.knec.ac.ke/guidelines-and-schedule-for-grade-10-written-tests-2026/index.html'),
+('Senior School Curriculum Designs — Grade 11','KICD official directory for Grade 11 curriculum designs. Select the correct pathway and learning area.','All subjects','Grade 11','Curriculum designs','guide','https://kicd.ac.ke/cbc-materials/curriculum-designs/senior-school-designs/'),
+('Senior School Curriculum Designs — Grade 12','KICD official directory for Grade 12 curriculum designs. Select the correct pathway and learning area.','All subjects','Grade 12','Curriculum designs','guide','https://kicd.ac.ke/cbc-materials/curriculum-designs/senior-school-designs/'),
+('KICD CBC Materials and Approved Learning Resources','KICD resource gateway for curriculum designs, approved course materials and complementary learning resources.','All subjects','Grade 10','Official learning resources','guide','https://kicd.ac.ke/cbc-materials/')
+) AS v(title,description,subject,grade,strand,resource_type,resource_url)
+WHERE upper(s.code)='NYABURURU'
+ON CONFLICT (school_id,title,grade) DO NOTHING;
+INSERT INTO schema_migrations(version) VALUES ('005_seed_official_learning_resources') ON CONFLICT DO NOTHING;

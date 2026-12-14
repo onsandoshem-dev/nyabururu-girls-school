@@ -22,6 +22,17 @@ test("school data relationships are isolated by school", {skip:!url}, async t=>{
   await a.query("SAVEPOINT cross_school_3");
   await assert.rejects(()=>a.query("INSERT INTO parent_links(school_id,parent_user_id,learner_id) VALUES($1,$2,$3)",[schoolB,userA,learnerA]));
   await a.query("ROLLBACK TO SAVEPOINT cross_school_3");
+  await a.query("SAVEPOINT learning_resource_school_scope");
+  await a.query("INSERT INTO learning_resources(school_id,title,subject,grade,resource_type,resource_url,created_by) VALUES($1,'Physics notes','Physics','Grade 10','notes','https://example.test/physics.pdf',$2)",[schoolA,userA]);
+  await assert.rejects(()=>a.query("INSERT INTO learning_resources(school_id,title,subject,grade,resource_type,resource_url,created_by) VALUES($1,'Cross-school notes','Physics','Grade 10','notes','https://example.test/other.pdf',$2)",[schoolB,userA]));
+  await a.query("ROLLBACK TO SAVEPOINT learning_resource_school_scope");
+  await a.query("SAVEPOINT learning_resource_validation");
+  const seeded=await a.query("INSERT INTO learning_resources(school_id,title,subject,grade,resource_type,resource_url,published) VALUES($1,'Official curriculum design','Physics','Grade 10','guide','https://kicd.ac.ke/cbc-materials/curriculum-designs/senior-school-designs/',TRUE) RETURNING published,created_by",[schoolA]);
+  assert.equal(seeded.rows[0].published,true);
+  assert.equal(seeded.rows[0].created_by,null);
+  await assert.rejects(()=>a.query("INSERT INTO learning_resources(school_id,title,subject,grade,resource_type,resource_url) VALUES($1,'Invalid grade','Physics','Grade 9','guide','https://example.test/grade9')",[schoolA]));
+  await a.query("ROLLBACK TO SAVEPOINT learning_resource_validation");
+
   const count=await a.query("SELECT count(*)::int n FROM learners WHERE school_id=$1",[schoolA]);
   assert.equal(count.rows[0].n,1);
   await a.query("ROLLBACK");

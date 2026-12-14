@@ -23,3 +23,12 @@ Independent public website and school-management portal. This repository is sepa
 The hosted portal does not accept sign-ins until PostgreSQL and a strong `SESSION_SECRET` are configured, migrations are applied and the first administrator is bootstrapped. No database, paid resource, domain or real school-user data has been provisioned by this code change. Admissions, full user administration, password reset, full finance and attendance workflows, parent/learner dashboards, reporting, backups and recovery tests remain outstanding. Do not enter real learner data until these modules and privacy controls are completed and verified.
 
 Use a separate staging database for tests. Never commit credentials, student information or database dumps. Configure automated backups and test restoration before production use. Confirm official school logo, contact details, photos and public information before launch.
+
+## Digital Learning Hub
+- Visit `/learning` for the public Grade 10–12 resource library.
+- Public listings show only resources approved for the NYABURURU school code.
+- Teachers and school administrators sign in at `/portal` to submit resources.
+- Teacher submissions remain unpublished until a school administrator approves them.
+- Curated official KICD and KNEC references and original Grade 10 starter notes are seeded by migrations 004–006.
+- The first content set is a starter collection, not a complete set of notes for every subject. Subject departments should review and expand it.
+- Apply schema changes with `npm run migrate` before deploying code that depends on new migrations.

@@ -3,6 +3,9 @@ const fs = require('node:fs');
 const sql = fs.readFileSync('migrations/001_initial.sql', 'utf8');
 const sql2 = fs.readFileSync('migrations/002_operational_modules.sql', 'utf8');
 const sql3 = fs.readFileSync('migrations/003_admissions_enrichment.sql', 'utf8');
+const sql4 = fs.readFileSync('migrations/004_digital_learning_hub.sql', 'utf8');
+const sql5 = fs.readFileSync('migrations/005_seed_official_learning_resources.sql', 'utf8');
+const sql6 = fs.readFileSync('migrations/006_seed_grade10_starter_notes.sql', 'utf8');
 
 const required = [
   'schools', 'users', 'sessions', 'audit_logs', 'classes', 'subjects',
@@ -37,4 +40,14 @@ if (!sql3.includes('ADD COLUMN IF NOT EXISTS full_name')) {
   throw new Error('Missing admissions enrichment');
 }
 
-console.log('Schema smoke check passed: ' + required.length + ' core tables, 3 operational tables and admissions fields.');
+for (const table of ['learning_resources']) {
+  if (!sql4.includes('CREATE TABLE IF NOT EXISTS ' + table + ' ')) {
+    throw new Error('Missing learning hub table: ' + table);
+  }
+}
+if (!sql4.includes('FOREIGN KEY (created_by, school_id)')) {
+  throw new Error('Missing learning resource school isolation constraint');
+}
+if (!sql5.includes('kicd.ac.ke') || !sql5.includes('knec.ac.ke')) throw new Error('Missing official KICD/KNEC resource seed');
+if (!sql6.includes('grade-10-physics-moments.html') || !sql6.includes('grade-10-chemistry-periodic-table.html')) throw new Error('Missing Grade 10 starter notes');
+console.log('Schema smoke check passed: ' + required.length + ' core tables, 3 operational tables, admissions fields, learning hub schema and official starter resources.');
