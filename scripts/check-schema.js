@@ -6,6 +6,8 @@ const sql3 = fs.readFileSync('migrations/003_admissions_enrichment.sql', 'utf8')
 const sql4 = fs.readFileSync('migrations/004_digital_learning_hub.sql', 'utf8');
 const sql5 = fs.readFileSync('migrations/005_seed_official_learning_resources.sql', 'utf8');
 const sql6 = fs.readFileSync('migrations/006_seed_grade10_starter_notes.sql', 'utf8');
+const sql7 = fs.readFileSync('migrations/007_learning_assessment_assignments.sql', 'utf8');
+const sql8 = fs.readFileSync('migrations/008_expand_senior_school_resources.sql', 'utf8');
 
 const required = [
   'schools', 'users', 'sessions', 'audit_logs', 'classes', 'subjects',
@@ -50,4 +52,6 @@ if (!sql4.includes('FOREIGN KEY (created_by, school_id)')) {
 }
 if (!sql5.includes('kicd.ac.ke') || !sql5.includes('knec.ac.ke')) throw new Error('Missing official KICD/KNEC resource seed');
 if (!sql6.includes('grade-10-physics-moments.html') || !sql6.includes('grade-10-chemistry-periodic-table.html')) throw new Error('Missing Grade 10 starter notes');
-console.log('Schema smoke check passed: ' + required.length + ' core tables, 3 operational tables, admissions fields, learning hub schema and official starter resources.');
+for (const table of ['learning_quizzes','quiz_attempts','learning_assignments','assignment_submissions']) if (!sql7.includes('CREATE TABLE IF NOT EXISTS ' + table + ' ')) throw new Error('Missing learning activity table: ' + table);
+if (!sql8.includes('Grade 12 Marine and Fisheries Technology') || !sql8.includes('Understanding microscopy') || !sql8.includes('grade-10-physics-revision.pdf')) throw new Error('Missing expanded Senior School resources');
+console.log('Schema smoke check passed: ' + required.length + ' core tables, operational modules, learning hub, quizzes, assignments, progress schema and expanded resources.');
