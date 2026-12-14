@@ -81,6 +81,66 @@ app.post("/api/portal/attendance",dbReady,csrfCheck,userRequired,roles("school_a
 app.post("/api/portal/announcements",dbReady,csrfCheck,userRequired,roles("school_admin","registrar"),async(req,res)=>{const title=String(req.body.title||"").trim(),body=String(req.body.body||"").trim(),audience=String(req.body.audience||"all");if(title.length<3||title.length>160||body.length<3||body.length>5000||!["all","staff","learners","parents"].includes(audience))return res.status(400).json({error:"Check the announcement title, message and audience."});try{const q=await pool.query("INSERT INTO announcements(school_id,title,body,audience,published_at,created_by) VALUES($1,$2,$3,$4,now(),$5) RETURNING id,title,body,audience,published_at",[req.user.school_id,title,body,audience,req.user.id]);await audit(req.user,"announcement.published","announcement");res.status(201).json({announcement:q.rows[0]});}catch{res.status(500).json({error:"Could not publish announcement."});}});
 
 
+const registrationLimiter=rateLimit({windowMs:60*60*1000,limit:5,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many registration attempts. Try again later."}});
+const cleanPhone=v=>String(v||"").replace(/\\D/g,"");
+app.post("/api/registration/student",registrationLimiter,csrfCheck,dbReady,async(req,res)=>{
+ const code=String(req.body.schoolCode||"").trim().toUpperCase(),admission=String(req.body.admissionNumber||"").trim(),dob=String(req.body.dateOfBirth||""),phone=cleanPhone(req.body.guardianPhone),email=String(req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
+ if(!code||admission.length<2||!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob)||phone.length<9||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||password.length<12||password.length>256)return res.status(400).json({error:"Check the school code, admission details, guardian phone, email and password (12+ characters)."});
+ const c=await pool.connect();
+ try{
+  await c.query("BEGIN");
+  const l=await c.query("SELECT l.id,l.school_id,l.user_id FROM learners l JOIN schools s ON s.id=l.school_id WHERE upper(s.code)=$1 AND upper(l.admission_number)=upper($2) AND l.date_of_birth=$3::date AND regexp_replace(COALESCE(l.guardian_phone,''),'[^0-9]','','g')=$4 FOR UPDATE OF l",[code,admission,dob,phone]);
+  if(!l.rowCount||l.rows[0].user_id){await c.query("ROLLBACK");return res.status(400).json({error:"The details could not be verified, or this learner account is already activated. Contact the school office."});}
+  const exists=await c.query("SELECT 1 FROM users WHERE school_id=$1 AND lower(email)=$2",[l.rows[0].school_id,email]);
+  if(exists.rowCount){await c.query("ROLLBACK");return res.status(409).json({error:"This email already has an account at the school. Contact the school office."});}
+  const hash=await bcrypt.hash(password,12);
+  const u=await c.query("INSERT INTO users(school_id,full_name,email,password_hash,role) SELECT school_id,full_name,$2,$3,'learner' FROM learners WHERE id=$1 RETURNING id",[l.rows[0].id,email,hash]);
+  await c.query("UPDATE learners SET user_id=$1 WHERE id=$2",[u.rows[0].id,l.rows[0].id]);
+  await c.query("COMMIT");
+  res.status(201).set("Cache-Control","no-store").json({message:"Student account activated. You can now sign in."});
+ }catch(e){await c.query("ROLLBACK").catch(()=>{});res.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"An account already exists for these details.":"Could not activate the student account. Contact the school office."});}
+ finally{c.release();}
+});
+app.post("/api/registration/parent-request",registrationLimiter,csrfCheck,dbReady,async(req,res)=>{
+ const code=String(req.body.schoolCode||"").trim().toUpperCase(),admission=String(req.body.admissionNumber||"").trim(),fullName=String(req.body.fullName||"").trim(),email=String(req.body.email||"").trim().toLowerCase(),phone=cleanPhone(req.body.phone),relationship=String(req.body.relationship||"Parent").trim().slice(0,40)||"Parent",password=String(req.body.password||"");
+ if(!code||admission.length<2||fullName.length<2||fullName.length>120||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||phone.length<9||password.length<12||password.length>256)return res.status(400).json({error:"Check your details and use a password of at least 12 characters."});
+ try{
+  const l=await pool.query("SELECT l.id,l.school_id FROM learners l JOIN schools s ON s.id=l.school_id WHERE upper(s.code)=$1 AND upper(l.admission_number)=upper($2) AND regexp_replace(COALESCE(l.guardian_phone,''),'[^0-9]','','g')=$3",[code,admission,phone]);
+  if(l.rowCount){
+   const hash=await bcrypt.hash(password,12);
+   await pool.query("INSERT INTO parent_registration_requests(school_id,learner_id,full_name,email,phone,password_hash,relationship) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",[l.rows[0].school_id,l.rows[0].id,fullName,email,phone,hash,relationship]);
+  }
+  res.status(202).set("Cache-Control","no-store").json({message:"If the details match the school's records, your request has been sent to the school administrator for review."});
+ }catch(e){res.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"A request for this email is already awaiting review.":"Could not submit the request. Please contact the school office."});}
+});
+app.get("/api/portal/registration-requests",dbReady,userRequired,roles("school_admin","registrar"),async(req,res)=>{
+ try{const q=await pool.query("SELECT r.id,r.full_name,r.email,r.phone,r.relationship,r.created_at,l.admission_number,l.full_name AS learner_name FROM parent_registration_requests r JOIN learners l ON l.id=r.learner_id AND l.school_id=r.school_id WHERE r.school_id=$1 AND r.status='pending' ORDER BY r.created_at",[req.user.school_id]);res.set("Cache-Control","no-store").json({requests:q.rows});}
+ catch{res.status(500).json({error:"Could not load parent registration requests."});}
+});
+app.post("/api/portal/registration-requests/:id/decision",csrfCheck,dbReady,userRequired,roles("school_admin","registrar"),async(req,res)=>{
+ const id=String(req.params.id||""),decision=String(req.body.decision||"");
+ if(!/^[0-9a-f-]{36}$/i.test(id)||!["approve","reject"].includes(decision))return res.status(400).json({error:"Choose approve or reject for a valid request."});
+ const c=await pool.connect();
+ try{
+  await c.query("BEGIN");
+  const q=await c.query("SELECT * FROM parent_registration_requests WHERE id=$1 AND school_id=$2 AND status='pending' FOR UPDATE",[id,req.user.school_id]);
+  if(!q.rowCount){await c.query("ROLLBACK");return res.status(404).json({error:"Request not found or already reviewed."});}
+  const r=q.rows[0];
+  if(decision==="approve"){
+   let u=await c.query("SELECT id,role FROM users WHERE school_id=$1 AND lower(email)=$2 FOR UPDATE",[req.user.school_id,r.email.toLowerCase()]);
+   let parentId;
+   if(u.rowCount){if(u.rows[0].role!=="parent"){await c.query("ROLLBACK");return res.status(409).json({error:"That email belongs to a different account role. Ask the parent for another email."});}parentId=u.rows[0].id;}
+   else{const created=await c.query("INSERT INTO users(school_id,full_name,email,password_hash,role) VALUES($1,$2,$3,$4,'parent') RETURNING id",[req.user.school_id,r.full_name,r.email,r.password_hash]);parentId=created.rows[0].id;}
+   await c.query("INSERT INTO parent_links(school_id,parent_user_id,learner_id,relationship) VALUES($1,$2,$3,$4) ON CONFLICT(parent_user_id,learner_id) DO UPDATE SET relationship=EXCLUDED.relationship",[req.user.school_id,parentId,r.learner_id,r.relationship]);
+  }
+  await c.query("UPDATE parent_registration_requests SET status=$1,reviewed_by=$2,reviewed_at=now() WHERE id=$3",[decision==="approve"?"approved":"rejected",req.user.id,id]);
+  await audit(req.user,"parent_registration."+decision,"parent_registration_request");
+  await c.query("COMMIT");
+  res.json({message:decision==="approve"?"Parent account approved and linked to the learner.":"Parent request rejected."});
+ }catch(e){await c.query("ROLLBACK").catch(()=>{});res.status(500).json({error:"Could not process the parent registration request."});}
+ finally{c.release();}
+});
+
 const resetLimiter=rateLimit({windowMs:3600000,limit:5});
 app.post("/api/auth/password-reset/request",resetLimiter,async(req,res)=>{const email=String(req.body.email||"").trim().toLowerCase(),code=String(req.body.schoolCode||"").trim().toUpperCase(),generic={message:"If the account exists and email delivery is configured, reset instructions will be sent."};if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM||!email||!code)return res.json(generic);try{const q=await pool.query("SELECT u.id,u.full_name FROM users u JOIN schools s ON s.id=u.school_id WHERE lower(u.email)=$1 AND upper(s.code)=$2 AND u.active",[email,code]);if(q.rowCount){const token=crypto.randomBytes(32).toString("base64url");await pool.query("UPDATE password_reset_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL",[q.rows[0].id]);await pool.query("INSERT INTO password_reset_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[q.rows[0].id,digest(token)]);const link=(process.env.PUBLIC_BASE_URL||"https://nyabururu-girls-school.onrender.com")+"/portal?reset="+encodeURIComponent(token);await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:process.env.EMAIL_FROM,to:[email],subject:"Reset your school portal password",html:"<p>Use this secure link within 30 minutes:</p><p><a href='"+link+"'>Reset password</a></p>"})});}}catch(e){console.error("Password reset:",e.message);}res.set("Cache-Control","no-store").json(generic);});
 app.post("/api/auth/password-reset/confirm",resetLimiter,async(req,res)=>{const token=String(req.body.token||""),password=String(req.body.password||"");if(token.length<32||password.length<12||password.length>256)return res.status(400).json({error:"Invalid reset link or password."});const c=await pool.connect();try{await c.query("BEGIN");const q=await c.query("SELECT user_id FROM password_reset_tokens WHERE token_hash=$1 AND used_at IS NULL AND expires_at>now() FOR UPDATE",[digest(token)]);if(!q.rowCount){await c.query("ROLLBACK");return res.status(400).json({error:"Reset link is invalid or expired."});}await c.query("UPDATE users SET password_hash=$1 WHERE id=$2",[await bcrypt.hash(password,12),q.rows[0].user_id]);await c.query("UPDATE password_reset_tokens SET used_at=now() WHERE user_id=$1",[q.rows[0].user_id]);await c.query("DELETE FROM sessions WHERE user_id=$1",[q.rows[0].user_id]);await c.query("COMMIT");res.json({message:"Password updated. Sign in again."});}catch{await c.query("ROLLBACK");res.status(500).json({error:"Could not reset password."});}finally{c.release();}});
