@@ -73,3 +73,15 @@ document.getElementById("forgot-toggle")?.addEventListener("click",()=>{const f=
 document.getElementById("forgot-form")?.addEventListener("submit",async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));const msg=document.getElementById("forgot-message");msg.textContent="Requesting reset…";try{const r=await fetch("/api/auth/password-reset/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});const v=await r.json();msg.textContent=v.message||"If the account exists, instructions will be sent.";}catch{msg.textContent="Unable to submit request. Try again later."; }});
 document.getElementById("reset-form")?.addEventListener("submit",async e=>{e.preventDefault();const token=new URLSearchParams(location.search).get("reset");const password=new FormData(e.currentTarget).get("password");const msg=document.getElementById("reset-message");msg.textContent="Updating…";try{const r=await fetch("/api/auth/password-reset/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password})});const v=await r.json();if(!r.ok)throw new Error(v.error||"Reset failed.");msg.textContent=v.message;history.replaceState(null,"","/portal");resetPanel.hidden=true;loginPanel.hidden=false;}catch(err){msg.textContent=err.message;}});
 const resetToken=new URLSearchParams(location.search).get("reset");if(resetToken){loginPanel.hidden=true;dashboard.hidden=true;resetPanel.hidden=false;}
+
+async function submitPublicRegistration(formId,endpoint,messageId,successFallback){
+ const form=document.getElementById(formId);if(!form)return;
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();const target=document.getElementById(messageId);target.textContent="Submitting…";
+  const body=Object.fromEntries(new FormData(form));
+  try{const result=await api(endpoint,{method:"POST",body:JSON.stringify(body)});target.textContent=result.message||successFallback;form.reset();}
+  catch(error){target.textContent=error.message;}
+ });
+}
+submitPublicRegistration("student-activation-form","/api/registration/student","student-activation-message","Student account activated. You can now sign in.");
+submitPublicRegistration("parent-registration-form","/api/registration/parent-request","parent-registration-message","If the details match the school's records, your request has been sent for review.");
