@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS parent_registration_requests (
   reviewed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (learner_id, school_id) REFERENCES learners(id, school_id) ON DELETE CASCADE,
-  FOREIGN KEY (reviewed_by, school_id) REFERENCES users(id, school_id) ON DELETE SET NULL
+  FOREIGN KEY (reviewed_by, school_id) REFERENCES users(id, school_id)
 );
 CREATE INDEX IF NOT EXISTS parent_registration_pending_idx
   ON parent_registration_requests(school_id, created_at DESC) WHERE status='pending';
