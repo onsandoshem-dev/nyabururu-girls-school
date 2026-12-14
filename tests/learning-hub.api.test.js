@@ -15,7 +15,7 @@ test("teacher submission, school-admin approval and public publication flow", {s
  const serverPort=await new Promise((resolve,reject)=>{const s=net.createServer();s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>resolve(p));});s.on("error",reject);});
  const base="http://127.0.0.1:"+serverPort;
  try{
-  await pool.query("DELETE FROM schools WHERE code=$1",[code]);
+  const old=await pool.query("SELECT id FROM schools WHERE code=$1",[code]);for(const row of old.rows){await pool.query("DELETE FROM learning_resources WHERE school_id=$1",[row.id]);await pool.query("DELETE FROM audit_logs WHERE school_id=$1",[row.id]);await pool.query("DELETE FROM schools WHERE id=$1",[row.id]);}
   const school=await pool.query("INSERT INTO schools(name,code) VALUES('Hub API Test School',$1) RETURNING id",[code]);schoolId=school.rows[0].id;
   const hash=await bcrypt.hash(password,4);
   const admin=await pool.query("INSERT INTO users(school_id,full_name,email,password_hash,role) VALUES($1,'Hub Test Admin',$2,$3,'school_admin') RETURNING id",[schoolId,emailAdmin,hash]);
@@ -53,7 +53,7 @@ test("teacher submission, school-admin approval and public publication flow", {s
   assert.equal(publicAfter.resources.some(x=>x.id===resource.id),true,"approved resource should be public");
  }finally{
   if(child){child.kill("SIGTERM");await new Promise(resolve=>{child.once("exit",resolve);setTimeout(resolve,1500).unref();});}
-  if(schoolId)await pool.query("DELETE FROM schools WHERE id=$1",[schoolId]).catch(()=>{});
+  if(schoolId){await pool.query("DELETE FROM learning_resources WHERE school_id=$1",[schoolId]).catch(()=>{});await pool.query("DELETE FROM audit_logs WHERE school_id=$1",[schoolId]).catch(()=>{});await pool.query("DELETE FROM schools WHERE id=$1",[schoolId]).catch(()=>{});}
   await pool.end();
  }
 });
