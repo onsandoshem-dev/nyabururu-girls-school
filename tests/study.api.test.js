@@ -39,7 +39,7 @@ test("quiz auto-marking, teacher assignment, learner submission and progress rep
   assert.equal(noteResponse.status,201);const note=(await noteResponse.json()).note;
   const selfReview=await fetch(base+"/api/study/notes/"+note.id+"/review",{method:"POST",headers:{"content-type":"application/json","cookie":t.cookie,"x-csrf-token":t.csrf},body:JSON.stringify({status:"approved",comment:"Self review"})});assert.equal(selfReview.status,403);
   const review=await fetch(base+"/api/study/notes/"+note.id+"/review",{method:"POST",headers:{"content-type":"application/json","cookie":rv.cookie,"x-csrf-token":rv.csrf},body:JSON.stringify({status:"approved",comment:"Reviewed for clarity and subject accuracy."})});assert.equal(review.status,200);
-  const publishedNotes=await fetch(base+"/api/study/notes",{headers:{cookie:l.cookie}});assert.equal(publishedNotes.status,200);const noteData=await publishedNotes.json();assert.equal(noteData.notes.some(n=>n.id===note.id&&n.status==="approved"),true);
+  const publishedNotes=await fetch(base+"/api/study/notes",{headers:{cookie:l.cookie}});assert.equal(publishedNotes.status,200);const noteData=await publishedNotes.json();assert.equal(noteData.notes.some(n=>n.id===note.id&&n.status==="approved"),true);assert.equal(noteData.notes.some(n=>n.subject==="English"),false,"learners must not see notes from another school");
   const quizResponse=await fetch(base+"/api/study/quizzes",{method:"POST",headers:{"content-type":"application/json","cookie":t.cookie,"x-csrf-token":t.csrf},body:JSON.stringify({title:"Cell biology test",description:"API integration quiz",subject:"Biology",grade:"Grade 10",questions:[{prompt:"Which organelle is responsible for aerobic respiration?",options:["Nucleus","Mitochondrion"],correctIndex:1,explanation:"Mitochondria are the main site."}]})});
   assert.equal(quizResponse.status,201);const quiz=(await quizResponse.json()).quiz;
   const attempt=await fetch(base+"/api/study/quizzes/"+quiz.id+"/attempts",{method:"POST",headers:{"content-type":"application/json","cookie":l.cookie,"x-csrf-token":l.csrf},body:JSON.stringify({answers:[1]})});
@@ -56,4 +56,18 @@ test("quiz auto-marking, teacher assignment, learner submission and progress rep
   if(schoolId){await pool.query("DELETE FROM audit_logs WHERE school_id=$1",[schoolId]).catch(()=>{});await pool.query("DELETE FROM schools WHERE id=$1",[schoolId]).catch(()=>{});}
   await pool.end();
  }
+});
+
+
+test("all remaining Grade 11/12 learning areas have detailed unpublished notes and five-question banks", {skip:!databaseUrl}, async()=>{
+ const pool=new Pool({connectionString:databaseUrl,ssl:process.env.PGSSLMODE==="disable"?false:{rejectUnauthorized:false},max:2});
+ try{
+  const school=await pool.query("SELECT id FROM schools WHERE upper(code)='NYABURURU'");
+  assert.equal(school.rowCount,1,"curriculum seed school must exist in the migration test database");
+  const schoolId=school.rows[0].id;
+  const notes=await pool.query("SELECT grade,count(*)::int AS total,min(char_length(body_markdown))::int AS shortest,bool_and(status='pending_review' AND created_by IS NULL) AS unpublished FROM teacher_learning_notes WHERE school_id=$1 AND title LIKE 'Grade 1%: Detailed teacher-review draft' GROUP BY grade",[schoolId]);
+  for(const grade of ["Grade 11","Grade 12"]){const row=notes.rows.find(x=>x.grade===grade);assert.ok(row,grade+" notes should be seeded");assert.equal(row.total,34,grade+" should cover all 34 remaining learning areas");assert.ok(row.shortest>=1200,grade+" notes should contain detailed draft material");assert.equal(row.unpublished,true,"seeded notes must remain pending review and have no author account");}
+  const banks=await pool.query("SELECT grade,count(*)::int AS total,bool_and(published AND jsonb_array_length(questions)=5) AS complete FROM learning_quizzes WHERE school_id=$1 AND title LIKE 'Grade 1%: Competency practice bank' GROUP BY grade",[schoolId]);
+  for(const grade of ["Grade 11","Grade 12"]){const row=banks.rows.find(x=>x.grade===grade);assert.ok(row,grade+" banks should be seeded");assert.equal(row.total,34,grade+" should cover all 34 remaining learning areas");assert.equal(row.complete,true,"each practice bank must be published with five questions");}
+ }finally{await pool.end();}
 });
