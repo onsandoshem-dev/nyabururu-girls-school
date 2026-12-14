@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS learning_resources (
   resource_type TEXT NOT NULL CHECK (resource_type IN ('notes','video','guide','quiz','ebook','other')),
   resource_url TEXT NOT NULL CHECK (resource_url ~ '^https://'),
   published BOOLEAN NOT NULL DEFAULT FALSE,
-  created_by UUID NOT NULL,
+  created_by UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (created_by, school_id) REFERENCES users(id, school_id) ON DELETE RESTRICT
