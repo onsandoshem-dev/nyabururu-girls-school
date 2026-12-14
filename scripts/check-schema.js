@@ -10,6 +10,7 @@ const sql7 = fs.readFileSync('migrations/007_learning_assessment_assignments.sql
 const sql8 = fs.readFileSync('migrations/008_expand_senior_school_resources.sql', 'utf8');
 const sql9 = fs.readFileSync('migrations/009_seed_starter_auto_mark_quizzes.sql', 'utf8');
 const sql10 = fs.readFileSync('migrations/010_seed_subject_revision_guides.sql', 'utf8');
+const sql11 = fs.readFileSync('migrations/011_teacher_reviewed_notes_and_grade11_12_practice.sql', 'utf8');
 
 const required = [
   'schools', 'users', 'sessions', 'audit_logs', 'classes', 'subjects',
@@ -58,4 +59,5 @@ for (const table of ['learning_quizzes','quiz_attempts','learning_assignments','
 if (!sql8.includes('Grade 12 Marine and Fisheries Technology') || !sql8.includes('Understanding microscopy') || !sql8.includes('grade-10-physics-revision.pdf')) throw new Error('Missing expanded Senior School resources');
 if (!sql9.includes('Biology practice: Cells and microscopy') || !sql9.includes('Physics practice: Moments and equilibrium')) throw new Error('Missing starter auto-mark quizzes');
 if (!sql10.includes('Marine and Fisheries Technology') || !sql10.includes('Grade 12')) throw new Error('Missing subject revision guide catalogue');
-console.log('Schema smoke check passed: ' + required.length + ' core tables, operational modules, learning hub, quizzes, assignments, progress schema and expanded resources.');
+if (!sql11.includes('CREATE TABLE IF NOT EXISTS teacher_learning_notes') || !sql11.includes('Grade 11 Biology: Cell processes and transport') || !sql11.includes('Grade 12 Physics: Fields, induction and waves')) throw new Error('Missing teacher-reviewed notes workflow or Grade 11/12 practice banks');
+console.log('Schema smoke check passed: ' + required.length + ' core tables, operational modules, learning hub, teacher-reviewed notes, Grade 11/12 practice banks, quizzes, assignments and progress schema.');
