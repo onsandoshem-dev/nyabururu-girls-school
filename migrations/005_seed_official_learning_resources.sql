@@ -20,3 +20,4 @@ CROSS JOIN (VALUES
 ) AS v(title,description,subject,grade,strand,resource_type,resource_url)
 WHERE upper(s.code)='NYABURURU'
 ON CONFLICT (school_id,title,grade) DO NOTHING;
+INSERT INTO schema_migrations(version) VALUES ('005_seed_official_learning_resources') ON CONFLICT DO NOTHING;
