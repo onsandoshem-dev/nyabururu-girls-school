@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS schools (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Seed the school's tenant row before later school-scoped curriculum migrations run.
+INSERT INTO schools(name,code) VALUES ('Nyabururu Girls Senior School','NYABURURU') ON CONFLICT (code) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
