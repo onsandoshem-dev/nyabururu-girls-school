@@ -1,6 +1,7 @@
 -- Expand Grade 11 and Grade 12 notes and formative practice across the 34 remaining catalogue learning areas.
 -- Seeded notes have no individual author and remain pending_review; learners cannot access them until an assigned teacher approves.
 ALTER TABLE teacher_learning_notes ALTER COLUMN created_by DROP NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS teacher_learning_notes_seed_unique_idx ON teacher_learning_notes(school_id,subject,grade,title);
 
 INSERT INTO teacher_learning_notes(school_id,subject,grade,strand,title,body_markdown,status,submitted_at)
 SELECT v.school_id,v.subject,v.grade,v.strand,v.title,v.body_markdown,v.status,v.submitted_at
@@ -2124,7 +2125,7 @@ Create a one-page summary for each focus area. Practise defining key terms, expl
 TEACHER REVIEW NOTE
 This is an original school-prepared curriculum-support draft based on the published learning-area overview. It is NOT an official KICD/KNEC publication and has not been teacher-approved. The assigned Marine and Fisheries Technology teacher must check the current Grade 12 curriculum design, pathway, strand/sub-strand sequence, terminology, examples, depth, accessibility and assessment expectations; add missing worked examples or subject-specific diagrams; and either approve or return it with clear feedback before learners can see it.','pending_review',now())
 ) AS seed(subject,grade,strand,title,body_markdown,status,submitted_at)) v
-ON CONFLICT DO NOTHING;
+ON CONFLICT (school_id,subject,grade,title) DO NOTHING;
 
 INSERT INTO learning_quizzes(school_id,title,description,subject,grade,questions,published)
 SELECT v.school_id,v.title,v.description,v.subject,v.grade,v.questions,v.published
