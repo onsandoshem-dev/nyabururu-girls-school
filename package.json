@@ -9,7 +9,8 @@
     "migrate": "node scripts/migrate.js",
     "bootstrap-admin": "node scripts/bootstrap-admin.js",
     "test": "node --test",
-    "test:db": "node --test tests/database.integration.test.js"
+    "test:db": "node --test tests/database.integration.test.js",
+    "test:study": "node --test tests/study.api.test.js"
   },
   "engines": {
     "node": ">=20"
