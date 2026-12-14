@@ -18,6 +18,7 @@ app.disable("x-powered-by");app.set("trust proxy",1);
 app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],imgSrc:["'self'","data:","https://images.unsplash.com"],connectSrc:["'self'"],objectSrc:["'none'"],frameAncestors:["'none'"],frameSrc:["https://www.youtube-nocookie.com"],upgradeInsecureRequests:production?[]:null}}}));
 app.use(express.json({limit:"32kb"}));app.use(cookieParser());
 app.get("/portal",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
+app.get("/portal-login",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
 app.get("/staff-login",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
 app.get("/school-login",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
 app.get("/portal.html",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
