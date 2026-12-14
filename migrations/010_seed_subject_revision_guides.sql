@@ -15,6 +15,7 @@ CROSS JOIN (VALUES
 ('English','Reading comprehension; grammar and language use; functional and creative writing; oral communication; literary response.','english'),
 ('Kiswahili','Ufahamu na ufupisho; sarufi; insha za aina mbalimbali; mazungumzo; uchambuzi wa fasihi.','kiswahili'),
 ('Kenya Sign Language','Everyday and academic vocabulary; sentence structure; classifiers; facial and body markers; spatial grammar; interpretation.','kenya-sign-language'),
+('Information Communication Technology','Digital systems and devices; data and information; computer networks and communication; digital productivity and collaboration; cybersecurity, privacy and digital citizenship.','information-communication-technology'),
 ('Core Mathematics','Algebra and functions; geometry and trigonometry; number and measurement; statistics and probability; mathematical modelling.','core-mathematics'),
 ('Essential Mathematics','Numeracy; ratios and percentages; money and financial literacy; measurement; interpreting data; practical problem-solving.','essential-mathematics'),
 ('Community Service Learning','Identifying community needs; project planning; teamwork; ethical participation; implementation; evidence collection and reflection.','community-service-learning'),
