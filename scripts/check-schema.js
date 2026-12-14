@@ -9,6 +9,7 @@ const sql6 = fs.readFileSync('migrations/006_seed_grade10_starter_notes.sql', 'u
 const sql7 = fs.readFileSync('migrations/007_learning_assessment_assignments.sql', 'utf8');
 const sql8 = fs.readFileSync('migrations/008_expand_senior_school_resources.sql', 'utf8');
 const sql9 = fs.readFileSync('migrations/009_seed_starter_auto_mark_quizzes.sql', 'utf8');
+const sql10 = fs.readFileSync('migrations/010_seed_subject_revision_guides.sql', 'utf8');
 
 const required = [
   'schools', 'users', 'sessions', 'audit_logs', 'classes', 'subjects',
@@ -56,4 +57,5 @@ if (!sql6.includes('grade-10-physics-moments.html') || !sql6.includes('grade-10-
 for (const table of ['learning_quizzes','quiz_attempts','learning_assignments','assignment_submissions']) if (!sql7.includes('CREATE TABLE IF NOT EXISTS ' + table + ' ')) throw new Error('Missing learning activity table: ' + table);
 if (!sql8.includes('Grade 12 Marine and Fisheries Technology') || !sql8.includes('Understanding microscopy') || !sql8.includes('grade-10-physics-revision.pdf')) throw new Error('Missing expanded Senior School resources');
 if (!sql9.includes('Biology practice: Cells and microscopy') || !sql9.includes('Physics practice: Moments and equilibrium')) throw new Error('Missing starter auto-mark quizzes');
+if (!sql10.includes('Marine and Fisheries Technology') || !sql10.includes('Grade 12')) throw new Error('Missing subject revision guide catalogue');
 console.log('Schema smoke check passed: ' + required.length + ' core tables, operational modules, learning hub, quizzes, assignments, progress schema and expanded resources.');
