@@ -17,7 +17,11 @@ const csrfOpts={httpOnly:false,secure:production,sameSite:"strict",path:"/"};
 app.disable("x-powered-by");app.set("trust proxy",1);
 app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],imgSrc:["'self'","data:","https://images.unsplash.com"],connectSrc:["'self'"],objectSrc:["'none'"],frameAncestors:["'none'"],frameSrc:["https://www.youtube-nocookie.com"],upgradeInsecureRequests:production?[]:null}}}));
 app.use(express.json({limit:"32kb"}));app.use(cookieParser());
-app.use(express.static(root,{index:"index.html",dotfiles:"deny",etag:true,maxAge:production?"1h":0}));
+app.get("/portal",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
+app.get("/staff-login",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
+app.get("/school-login",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
+app.get("/portal.html",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
+app.use(express.static(root,{index:"index.html",dotfiles:"deny",etag:true,maxAge:production?"1h":0,setHeaders:(res,filePath)=>{if(filePath.endsWith(".html"))res.setHeader("Cache-Control","no-store");}}));
 const csrfCheck=(req,res,next)=>{if(!equal(req.cookies[CSRF],req.get("x-csrf-token")))return res.status(403).json({error:"Security token missing or invalid. Refresh and try again."});next();};
 const limiter=rateLimit({windowMs:15*60*1000,limit:8,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many sign-in attempts. Try again later."}});
 function dbReady(req,res,next){if(!pool||!secret||secret.length<32)return res.status(503).json({error:"Portal authentication is not configured. A database and session secret are required."});pool.query("SELECT 1").then(()=>next()).catch(()=>res.status(503).json({error:"School database is temporarily unavailable."}));}
@@ -147,10 +151,7 @@ app.get("/downloads/:file", (req,res)=>{const doc=revisionPdfs[req.params.file];
 app.get("/study",(req,res)=>res.sendFile(path.join(root,"study.html")));
 app.get("/learning",(req,res)=>res.sendFile(path.join(root,"learning.html")));
 
-app.get("/portal",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
-app.get("/staff-login",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
-app.get("/school-login",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
-app.get("/portal.html",(req,res)=>res.set("Cache-Control","no-store").sendFile(path.join(root,"portal.html")));
+
 app.get("/api/*",(req,res)=>res.status(404).json({error:"API route not found."}));
 app.use((err,req,res,next)=>{console.error("Request error:",err.message);res.status(500).json({error:"An unexpected server error occurred."});});
 const server=app.listen(Number(process.env.PORT||3000),"0.0.0.0",()=>console.log("Nyabururu Girls website listening"));
