@@ -136,4 +136,15 @@ FROM schools s CROSS JOIN (VALUES
 ) AS v(title,description,subject,grade,strand,url)
 WHERE upper(s.code)='NYABURURU'
 ON CONFLICT (school_id,title,grade) DO NOTHING;
+
+INSERT INTO learning_resources(school_id,title,description,subject,grade,strand,resource_type,resource_url,published)
+SELECT s.id,v.title,v.description,v.subject,v.grade,v.strand,'ebook',v.url,TRUE
+FROM schools s CROSS JOIN (VALUES
+('Downloadable Grade 10 Physics revision PDF','Original school-prepared printable notes on moments, equilibrium, stability and practical investigation.','Physics','Grade 10','Moments and equilibrium','https://nyabururu-girls-school.onrender.com/downloads/grade-10-physics-revision.pdf'),
+('Downloadable Grade 10 Chemistry revision PDF','Original school-prepared printable notes on periodic trends, ions, ionic formulae and balancing equations.','Chemistry','Grade 10','Periodic table and chemical equations','https://nyabururu-girls-school.onrender.com/downloads/grade-10-chemistry-revision.pdf'),
+('Downloadable Grade 10 General Science revision PDF','Original school-prepared printable notes on cell structures, microscopy and scientific drawings.','General Science','Grade 10','The cell and microscopy','https://nyabururu-girls-school.onrender.com/downloads/grade-10-general-science-revision.pdf')
+) AS v(title,description,subject,grade,strand,url)
+WHERE upper(s.code)='NYABURURU'
+ON CONFLICT (school_id,title,grade) DO NOTHING;
+
 INSERT INTO schema_migrations(version) VALUES ('008_expand_senior_school_resources') ON CONFLICT DO NOTHING;
