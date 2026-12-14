@@ -92,4 +92,69 @@ FROM schools s CROSS JOIN (VALUES
 WHERE upper(s.code)='NYABURURU'
 ON CONFLICT (school_id,title,grade) DO NOTHING;
 
+
+-- Additional core learning-area banks broaden practice beyond the sciences.
+INSERT INTO learning_quizzes(school_id,title,description,subject,grade,questions,published)
+SELECT s.id,v.title,v.description,v.subject,v.grade,v.questions::jsonb,TRUE
+FROM schools s CROSS JOIN (VALUES
+('Grade 11 Core Mathematics: Algebra and probability','Grade 11 practice: algebraic reasoning, functions and probability.','Core Mathematics','Grade 11','[
+{"prompt":"Solve 3x - 7 = 11.","options":["4","6","8","18"],"correctIndex":1,"explanation":"3x=18, hence x=6."},
+{"prompt":"The gradient of the line through (1,2) and (3,8) is:","options":["2","3","4","6"],"correctIndex":1,"explanation":"Gradient=(8-2)/(3-1)=6/2=3."},
+{"prompt":"If f(x)=2x+5, find f(4).","options":["9","11","13","15"],"correctIndex":2,"explanation":"f(4)=2(4)+5=13."},
+{"prompt":"A fair six-sided die is rolled. The probability of obtaining an even number is:","options":["1/6","1/3","1/2","2/3"],"correctIndex":2,"explanation":"The even outcomes are 2, 4 and 6: three of six equally likely outcomes."},
+{"prompt":"Factorise x2 - 9.","options":["(x-9)(x+1)","(x-3)(x+3)","(x-3)2","(x+9)(x-1)"],"correctIndex":1,"explanation":"This is a difference of two squares: x2-3^2=(x-3)(x+3)."}
+]'),
+('Grade 12 Core Mathematics: Calculus and statistics','Grade 12 practice: rates of change, functions and data interpretation.','Core Mathematics','Grade 12','[
+{"prompt":"Differentiate y=x3 with respect to x.","options":["x2","2x","3x2","3x"],"correctIndex":2,"explanation":"Using the power rule, d(x^n)/dx=nx^(n-1), so dy/dx=3x2."},
+{"prompt":"The gradient of a curve at a point is represented by:","options":["Area under the curve","Derivative at that point","Y-intercept only","Mean value"],"correctIndex":1,"explanation":"The derivative gives the instantaneous rate of change or tangent gradient."},
+{"prompt":"The mean of 2, 4, 6 and 8 is:","options":["4","5","6","20"],"correctIndex":1,"explanation":"Mean=(2+4+6+8)/4=5."},
+{"prompt":"If the radius of a circle doubles, its area becomes:","options":["Twice as large","Three times as large","Four times as large","Eight times as large"],"correctIndex":2,"explanation":"Area is proportional to r squared; doubling r multiplies area by four."},
+{"prompt":"For y=5x-2, the y-intercept is:","options":["-2","2","5","-5"],"correctIndex":0,"explanation":"At x=0, y=-2; this is the y-intercept."}
+]'),
+('Grade 11 Geography: Climate and fieldwork','Grade 11 practice: weather, climate evidence and field techniques.','Geography','Grade 11','[
+{"prompt":"Which instrument measures atmospheric pressure?","options":["Rain gauge","Barometer","Anemometer","Hygrometer"],"correctIndex":1,"explanation":"A barometer measures atmospheric pressure."},
+{"prompt":"The long-term average weather conditions of a place describe its:","options":["Climate","Forecast","Seasonal wind","Daily weather"],"correctIndex":0,"explanation":"Climate describes average weather patterns over a long period."},
+{"prompt":"Which fieldwork method is most suitable for collecting pedestrian counts at a road junction?","options":["Structured observation tally","Rock sampling","Soil profile drawing","Cloud classification"],"correctIndex":0,"explanation":"A tally sheet provides systematic counts at set time intervals."},
+{"prompt":"Contour lines that are close together indicate:","options":["A gentle slope","A steep slope","A flat plain","A river source"],"correctIndex":1,"explanation":"Closely spaced contours show a rapid change in elevation over a short horizontal distance."},
+{"prompt":"Which factor strongly influences temperature differences with altitude?","options":["Elevation","Longitude only","Soil colour only","Population density"],"correctIndex":0,"explanation":"Temperature generally decreases with increasing altitude in the troposphere."}
+]'),
+('Grade 12 Geography: Resources and sustainable development','Grade 12 practice: resource use, settlement and environmental management.','Geography','Grade 12','[
+{"prompt":"Sustainable resource use aims to:","options":["Maximise extraction regardless of effects","Meet present needs without undermining future generations","Stop all economic activity","Use only non-renewable resources"],"correctIndex":1,"explanation":"Sustainability balances present wellbeing with the ability of future generations to meet their needs."},
+{"prompt":"Which is a renewable energy resource?","options":["Coal","Petroleum","Solar energy","Natural gas"],"correctIndex":2,"explanation":"Solar energy is replenished naturally and is renewable."},
+{"prompt":"Rapid unplanned urban growth can increase pressure on:","options":["Housing and sanitation","The earth's rotation","Latitude","Ocean salinity"],"correctIndex":0,"explanation":"Fast urbanisation can outpace housing, water, sanitation and transport infrastructure."},
+{"prompt":"A choropleth map commonly represents data using:","options":["Different shades or patterns by area","Only contour lines","Sound symbols","A single photograph"],"correctIndex":0,"explanation":"Choropleth maps shade administrative or statistical areas according to data values."},
+{"prompt":"Which practice helps reduce soil erosion on sloping farmland?","options":["Cultivating straight downslope","Removing all vegetation","Contour farming","Burning crop residues"],"correctIndex":2,"explanation":"Contour farming follows land contours and slows surface runoff."}
+]'),
+('Grade 11 Business Studies: Enterprise and markets','Grade 11 practice: enterprise, customer needs and market activity.','Business Studies','Grade 11','[
+{"prompt":"An entrepreneur is primarily someone who:","options":["Identifies opportunities and organises resources while taking risks","Only buys goods for personal use","Avoids all decisions","Works only in government"],"correctIndex":0,"explanation":"Entrepreneurs identify opportunities, mobilise resources and accept business risks."},
+{"prompt":"Market research helps a business to:","options":["Understand customer needs","Guarantee profit","Avoid all competition","Remove operating costs"],"correctIndex":0,"explanation":"Research provides evidence about customers, demand and competitors."},
+{"prompt":"Which is a fixed cost for a shop, within the relevant rental agreement?","options":["Rent","Packaging per item","Sales commission per unit","Raw materials per unit"],"correctIndex":0,"explanation":"Rent is usually payable for the period and does not vary directly with each unit sold."},
+{"prompt":"A business plan is useful because it:","options":["Sets out objectives and how resources will be used","Replaces customer service","Guarantees there will be no loss","Removes the need for records"],"correctIndex":0,"explanation":"A business plan guides decisions, operations, resource needs and financial expectations."},
+{"prompt":"When demand increases and supply is unchanged, the equilibrium price generally:","options":["Falls","Rises","Becomes zero","Cannot change"],"correctIndex":1,"explanation":"An increase in demand, other things equal, creates upward pressure on equilibrium price."}
+]'),
+('Grade 12 Business Studies: Finance and management','Grade 12 practice: financial records, cash flow and business decisions.','Business Studies','Grade 12','[
+{"prompt":"Gross profit is calculated as:","options":["Sales revenue minus cost of goods sold","Assets minus liabilities","Cash inflow minus drawings","Capital plus expenses"],"correctIndex":0,"explanation":"Gross profit = net sales revenue - cost of goods sold."},
+{"prompt":"A cash-flow forecast estimates:","options":["Expected cash receipts and payments over time","Only annual profit","The number of competitors","The value of stock only"],"correctIndex":0,"explanation":"A cash-flow forecast helps predict cash availability and identify possible shortfalls."},
+{"prompt":"Which document records credit sales to a customer?","options":["Sales invoice","Receipt for cash purchase","Purchase order","Bank statement"],"correctIndex":0,"explanation":"A sales invoice records goods or services sold on credit and the amount due."},
+{"prompt":"Delegation in management means:","options":["Assigning authority and responsibility for tasks","Avoiding accountability","Removing all supervision","Transferring ownership automatically"],"correctIndex":0,"explanation":"Delegation assigns tasks and appropriate authority while the manager retains overall accountability."},
+{"prompt":"A current ratio compares:","options":["Current assets with current liabilities","Sales with fixed assets","Profit with capital only","Cash with inventory only"],"correctIndex":0,"explanation":"Current ratio = current assets / current liabilities and indicates short-term liquidity."}
+]'),
+('Grade 11 History and Citizenship: Sources and governance','Grade 11 practice: historical evidence and civic institutions.','History and Citizenship','Grade 11','[
+{"prompt":"A primary historical source is generally:","options":["Evidence produced during or close to the period studied","A modern textbook summary only","A fictional account written later","An unsupported opinion"],"correctIndex":0,"explanation":"Primary sources originate from the period or people being investigated."},
+{"prompt":"Why should historians compare several sources?","options":["To test reliability and identify different perspectives","To make every account identical","To avoid evidence","To remove chronology"],"correctIndex":0,"explanation":"Corroboration helps assess reliability, bias, context and differing interpretations."},
+{"prompt":"The rule of law means that:","options":["Everyone is subject to the law","Only citizens obey the law","Leaders are above the law","Courts make no decisions"],"correctIndex":0,"explanation":"The rule of law requires the law to apply fairly to all, including those in authority."},
+{"prompt":"Which is an example of responsible citizenship?","options":["Participating peacefully in public decision-making","Destroying public property","Spreading unverified claims","Denying others their rights"],"correctIndex":0,"explanation":"Responsible citizenship includes informed, lawful and peaceful participation."},
+{"prompt":"A timeline is especially useful for showing:","options":["Chronological sequence","Chemical composition","Population density only","Physical height"],"correctIndex":0,"explanation":"Timelines organise events in chronological order and help examine change over time."}
+]'),
+('Grade 12 History and Citizenship: Rights and public institutions','Grade 12 practice: constitutional principles, rights and civic participation.','History and Citizenship','Grade 12','[
+{"prompt":"Separation of powers is intended to:","options":["Prevent concentration of state power","Remove accountability","End judicial independence","Give all powers to one office"],"correctIndex":0,"explanation":"Dividing legislative, executive and judicial functions helps create checks and balances."},
+{"prompt":"Which institution primarily interprets and applies the law in disputes?","options":["Judiciary","Executive","Political party","Trade association"],"correctIndex":0,"explanation":"Courts exercise judicial authority by interpreting and applying the law."},
+{"prompt":"A human right is best understood as:","options":["A fundamental entitlement belonging to people","A reward available only to officials","A business asset","A temporary favour"],"correctIndex":0,"explanation":"Human rights are fundamental entitlements and freedoms held by people."},
+{"prompt":"Which action supports peaceful conflict resolution?","options":["Dialogue and mediation","Intimidation","Collective punishment","Deliberate misinformation"],"correctIndex":0,"explanation":"Dialogue and mediation allow parties to communicate and seek mutually acceptable solutions."},
+{"prompt":"Why is an independent media important in a democracy?","options":["It can inform the public and scrutinise power","It replaces courts","It removes elections","It guarantees all reports are correct"],"correctIndex":0,"explanation":"Independent media can provide information and hold institutions accountable, while its claims still require verification."}
+]')
+) AS v(title,description,subject,grade,questions)
+WHERE upper(s.code)='NYABURURU'
+ON CONFLICT (school_id,title,grade) DO NOTHING;
+
 INSERT INTO schema_migrations(version) VALUES ('011_teacher_reviewed_notes_and_grade11_12_practice') ON CONFLICT DO NOTHING;
