@@ -1,5 +1,7 @@
 -- Expand Grade 11 and Grade 12 notes and formative practice across the 34 remaining catalogue learning areas.
 -- Seeded notes have no individual author and remain pending_review; learners cannot access them until an assigned teacher approves.
+-- Ensure the catalogue owner exists before the school-scoped seeds run in a fresh test database.
+INSERT INTO schools(name,code) VALUES ('Nyabururu Girls Senior School','NYABURURU') ON CONFLICT (code) DO NOTHING;
 ALTER TABLE teacher_learning_notes ALTER COLUMN created_by DROP NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS teacher_learning_notes_seed_unique_idx ON teacher_learning_notes(school_id,subject,grade,title);
 
