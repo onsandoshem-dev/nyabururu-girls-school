@@ -24,6 +24,9 @@ test("teacher submission, school-admin approval and public publication flow", {s
   let ready=false;
   for(let i=0;i<40;i++){try{const r=await fetch(base+"/api/health");if(r.ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,150));}
   assert.equal(ready,true,"test server should start");
+  const hubPage=await fetch(base+"/learning");assert.equal(hubPage.status,200,"learning hub page should be served");
+  const guidePage=await fetch(base+"/resources/grade-10-physics-moments.html");assert.equal(guidePage.status,200,"Grade 10 guide should be served");
+
   async function login(email){
    const csrfResponse=await fetch(base+"/api/auth/csrf");const csrfData=await csrfResponse.json();
    const csrfCookie=(csrfResponse.headers.get("set-cookie")||"").match(/nyabururu_csrf=([^;]+)/)?.[1];
