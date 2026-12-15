@@ -68,8 +68,11 @@ document.addEventListener("portal-ready", async event => {
   const loadRequests=async()=>{
    try{
     const data=await call("/api/portal/registration-requests");
+    const requests=data.requests||[];
+    let notice=document.getElementById("registration-pending-notice");
+    if(requests.length){if(!notice){notice=document.createElement("button");notice.id="registration-pending-notice";notice.type="button";notice.style.cssText="display:block;width:100%;text-align:left;padding:14px 18px;margin:12px 0;background:#fff4d6;border:1px solid #e6c66d;border-radius:8px;color:#563d00;font-weight:700;cursor:pointer";const dash=document.getElementById("dashboard");dash.insertBefore(notice,dash.children[2]||null);notice.addEventListener("click",()=>document.getElementById("parent-requests")?.scrollIntoView({behavior:"smooth"}));}notice.textContent="Action required: "+requests.length+" parent/guardian registration request"+(requests.length===1?"":"s")+" awaiting approval. Tap to review.";notice.hidden=false;}else if(notice){notice.hidden=true;}
     target.replaceChildren();
-    for(const r of (data.requests||[])){
+    for(const r of requests){
      const row=document.createElement("article");
      const details=document.createElement("p");
      details.textContent=[r.full_name,r.email,r.phone,r.relationship+" of "+r.learner_name,r.admission_number].join(" · ");
