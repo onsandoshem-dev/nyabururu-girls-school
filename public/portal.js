@@ -78,9 +78,9 @@ async function sendRegistrationCode(formId,purpose,buttonId,messageId){
  const form=document.getElementById(formId),button=document.getElementById(buttonId),target=document.getElementById(messageId);
  button?.addEventListener("click",async()=>{
   const data=Object.fromEntries(new FormData(form));
-  target.textContent="Sending SMS code…";button.disabled=true;
+  target.textContent="Sending email code…";button.disabled=true;
   try{
-   const result=await api("/api/registration/send-otp",{method:"POST",body:JSON.stringify({purpose,schoolCode:data.schoolCode,admissionNumber:data.admissionNumber,dateOfBirth:data.dateOfBirth,phone:data.phone||data.guardianPhone})});
+   const result=await api("/api/registration/send-otp",{method:"POST",body:JSON.stringify({purpose,schoolCode:data.schoolCode,admissionNumber:data.admissionNumber,dateOfBirth:data.dateOfBirth,phone:data.phone||data.guardianPhone,email:data.email})});
    form.dataset.challengeId=result.challengeId;target.textContent=result.message;
   }catch(error){form.dataset.challengeId="";target.textContent=error.message;}
   finally{button.disabled=false;}
@@ -93,10 +93,10 @@ async function submitPublicRegistration(formId,endpoint,messageId,successFallbac
  form.addEventListener("submit",async event=>{
   event.preventDefault();const target=document.getElementById(messageId);target.textContent="Verifying code…";
   const body=Object.fromEntries(new FormData(form)),challengeId=form.dataset.challengeId;
-  if(!challengeId){target.textContent="First request an SMS verification code.";return;}
+  if(!challengeId){target.textContent="First request an email verification code.";return;}
   try{
    await api("/api/registration/verify-otp",{method:"POST",body:JSON.stringify({challengeId,otp:body.otp})});
-   target.textContent="Phone verified. Completing registration…";
+   target.textContent="Email verified. Completing registration…";
    body.challengeId=challengeId;
    const result=await api(endpoint,{method:"POST",body:JSON.stringify(body)});
    target.textContent=result.message||successFallback;form.reset();form.dataset.challengeId="";
