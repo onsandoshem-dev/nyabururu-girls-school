@@ -49,7 +49,7 @@ async function showDashboard(user) {
   const items = summary.announcements || [];
   document.getElementById("announcements").innerHTML = items.length ? items.map(item => '<article style="padding:15px 0;border-bottom:1px solid #e8e7df"><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.body) + '</p></article>').join("") : "No published announcements.";
   const register = document.getElementById("register-module");
-  if (register && ["school_admin","registrar"].includes(user.role)) { register.hidden = false; await loadLearners(); }
+  if (register && ["school_admin","registrar"].includes(user.role)) { register.hidden = false; await loadStreams(); await loadLearners(); }
 }
 document.getElementById("login-form").addEventListener("submit", async event => {
   event.preventDefault(); message.textContent = "Signing in…";
