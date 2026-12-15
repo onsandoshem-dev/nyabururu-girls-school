@@ -22,9 +22,25 @@ function showLogin() { loginPanel.hidden = false; dashboard.hidden = true; if(re
 async function showDashboard(user) {
   loginPanel.hidden = true; dashboard.hidden = false; window.dispatchEvent(new CustomEvent("portal-ready",{detail:user}));
   document.getElementById("welcome").textContent = user.name + " · " + user.role.replaceAll("_", " ");
-  if (["learner","parent"].includes(user.role)) {
-    document.getElementById("stats").innerHTML = '<p class="muted">Your personal workspace is being prepared. School records are not shown in this account view yet.</p>';
-    document.getElementById("announcements").textContent = "Personal notices will appear here.";
+  if (user.role==="learner") {
+    document.getElementById("stats").innerHTML = '<article style="background:#f5f3ec;padding:20px;border-radius:9px"><h2>Learning workspace</h2><p>Open your assigned study materials, quizzes and examinations.</p><a class="btn dark" href="/study">Open Study &amp; Examinations</a></article>';
+    document.getElementById("announcements").textContent = "Your assigned work and examination schedule are available in Study & Practice.";
+    return;
+  }
+  if(user.role==="parent"){
+    document.getElementById("stats").innerHTML='<p class="muted">Loading linked learner reports…</p>';
+    document.getElementById("announcements").textContent="Academic reports for your linked children.";
+    try{
+      const report=await api("/api/parent/academic-report");
+      const children=report.children||[];
+      document.getElementById("stats").innerHTML=children.length?children.map(child=>{
+        const learner=child.learner,examRows=(child.exams||[]).map(x=>'<p><strong>'+escapeHtml(x.title)+'</strong> · '+escapeHtml(x.subject)+' · '+escapeHtml(x.status)+' · '+(x.total_score===null||x.total_score===undefined?'Awaiting marking':escapeHtml(x.total_score)+' / '+escapeHtml(x.max_score))+'</p>').join("");
+        const assessmentRows=(child.assessments||[]).map(x=>'<p>'+escapeHtml(x.title)+' · '+escapeHtml(x.subject)+' · '+escapeHtml(x.score)+' / '+escapeHtml(x.max_score)+'</p>').join("");
+        const quizRows=(child.quizzes||[]).map(x=>'<p>'+escapeHtml(x.title)+' · '+escapeHtml(x.subject)+' · '+escapeHtml(x.score)+' / '+escapeHtml(x.max_score)+'</p>').join("");
+        const assignmentRows=(child.assignments||[]).map(x=>'<p>'+escapeHtml(x.title)+' · '+escapeHtml(x.subject)+' · '+(x.score===null?'Awaiting marking':escapeHtml(x.score)+' / '+escapeHtml(x.max_score))+'</p>').join("");
+        return '<article style="background:#f5f3ec;padding:20px;border-radius:9px;margin-bottom:14px"><h2>'+escapeHtml(learner.full_name)+'</h2><p>'+escapeHtml(learner.admission_number)+' · '+escapeHtml(learner.class_name||"Class not assigned")+'</p><h3>Formal examinations</h3>'+(examRows||'<p>No examination attempts recorded.</p>')+'<h3>School assessments</h3>'+(assessmentRows||'<p>No assessment results recorded.</p>')+'<h3>Practice quizzes</h3>'+(quizRows||'<p>No quiz attempts recorded.</p>')+'<h3>Assignments</h3>'+(assignmentRows||'<p>No assignment submissions recorded.</p>')+'</article>';
+      }).join(""):'<p class="muted">No approved learner links are connected to this parent account yet. Contact the school office.</p>';
+    }catch(error){document.getElementById("stats").textContent=error.message;}
     return;
   }
   const summary = await api("/api/portal/summary");
