@@ -64,4 +64,10 @@ if (!sql11.includes('CREATE TABLE IF NOT EXISTS teacher_learning_notes') || !sql
 const draftNotes = (sql12.match(/Detailed teacher-review draft/g) || []).length;
 const expandedBanks = (sql12.match(/Competency practice bank/g) || []).length;
 if (draftNotes !== 68 || expandedBanks !== 68 || !sql12.includes("'pending_review'")) throw new Error('Expected 68 unpublished Grade 11/12 teacher-review drafts and 68 subject-specific practice banks.');
-console.log('Schema smoke check passed: ' + required.length + ' core tables, operational modules, learning hub, teacher-reviewed notes, 68 pending-review Grade 11/12 notes and 68 expanded practice banks, quizzes, assignments and progress schema.');
+const sql13 = fs.readFileSync('migrations/013_formal_exams_parent_reporting.sql', 'utf8');
+for (const table of ['formal_exams','formal_exam_attempts']) if (!sql13.includes('CREATE TABLE IF NOT EXISTS ' + table + ' ')) throw new Error('Missing formal examination table: ' + table);
+if (!sql13.includes('UNIQUE (exam_id,learner_id)') || !sql13.includes('FOREIGN KEY (learner_id,school_id)')) throw new Error('Missing exam attempt uniqueness or school isolation constraints.');
+const sql14 = fs.readFileSync('migrations/014_cbe_marks_and_report_cards.sql', 'utf8');
+for (const table of ['cbe_grade_bands','learner_report_cards']) if (!sql14.includes('CREATE TABLE IF NOT EXISTS ' + table + ' ')) throw new Error('Missing CBE reporting table: ' + table);
+if (!sql14.includes("CHECK (status IN ('draft','approved'))") || !sql14.includes('FOREIGN KEY(learner_id,school_id)')) throw new Error('Missing report approval or school isolation constraints.');
+console.log('Schema smoke check passed: ' + required.length + ' core tables, operational modules, learning hub, teacher-reviewed notes, 68 pending-review Grade 11/12 notes and 68 expanded practice banks, quizzes, assignments, formal exams, CBE grading and approved report cards.');
