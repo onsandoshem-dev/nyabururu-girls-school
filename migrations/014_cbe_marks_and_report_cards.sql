@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS learner_report_cards (
  subjects JSONB NOT NULL DEFAULT '[]'::jsonb CHECK(jsonb_typeof(subjects)='array'),
  overall_comment TEXT NOT NULL DEFAULT '',
  next_steps TEXT NOT NULL DEFAULT '',
- status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','approved')),
+ status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','approved')),
  created_by UUID NOT NULL,
  approved_by UUID,
  approved_at TIMESTAMPTZ,
