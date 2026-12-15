@@ -18,9 +18,9 @@ window.schoolApi=api;
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 }
-function showLogin() { loginPanel.hidden = false; dashboard.hidden = true; if(resetPanel)resetPanel.hidden=true; }
+function showLogin() { loginPanel.hidden = false; dashboard.hidden = true; const registration=document.getElementById("public-registration"); if(registration)registration.hidden=true; if(resetPanel)resetPanel.hidden=true; }
 async function showDashboard(user) {
-  loginPanel.hidden = true; dashboard.hidden = false; window.dispatchEvent(new CustomEvent("portal-ready",{detail:user}));
+  loginPanel.hidden = true; dashboard.hidden = false; const registration=document.getElementById("public-registration"); if(registration)registration.hidden=true; window.dispatchEvent(new CustomEvent("portal-ready",{detail:user}));
   document.getElementById("welcome").textContent = user.name + " · " + user.role.replaceAll("_", " ");
   if (user.role==="learner") {
     document.getElementById("stats").innerHTML = '<article style="background:#f5f3ec;padding:20px;border-radius:9px"><h2>Learning workspace</h2><p>Open your assigned study materials, quizzes and examinations.</p><a class="btn dark" href="/study">Open Study &amp; Examinations</a></article>';
@@ -51,6 +51,7 @@ async function showDashboard(user) {
   const register = document.getElementById("register-module");
   if (register && ["school_admin","registrar"].includes(user.role)) { register.hidden = false; await loadStreams(); await loadLearners(); }
 }
+document.getElementById("registration-toggle")?.addEventListener("click",()=>{const panel=document.getElementById("public-registration");if(panel)panel.hidden=!panel.hidden;});
 document.getElementById("login-form").addEventListener("submit", async event => {
   event.preventDefault(); message.textContent = "Signing in…";
   const form = new FormData(event.currentTarget);
