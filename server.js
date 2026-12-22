@@ -445,6 +445,15 @@ app.get("/documents/attendance-register",dbReady,userRequired,roles("school_admi
   res.set("Cache-Control","no-store").type("html").send(brandedPrintPage(await approvedSchoolBrand(req.user.school_id),"Attendance register - "+cl.rows[0].name,body,"landscape"));
  }catch(e){console.error("Print attendance:",e.message);res.status(500).send("Could not prepare this attendance register.");}
 });
+app.get("/api/portal/certificates",dbReady,userRequired,roles("school_admin","learner","parent"),async(req,res)=>{
+ try{
+  let q;
+  if(req.user.role==="learner")q=await pool.query("SELECT c.id,c.certificate_title,c.award_text,c.verification_code,c.issued_at,l.full_name,l.admission_number FROM school_certificates c JOIN learners l ON l.id=c.learner_id AND l.school_id=c.school_id WHERE c.school_id=$1 AND l.user_id=$2 ORDER BY c.issued_at DESC",[req.user.school_id,req.user.id]);
+  else if(req.user.role==="parent")q=await pool.query("SELECT c.id,c.certificate_title,c.award_text,c.verification_code,c.issued_at,l.full_name,l.admission_number FROM parent_links p JOIN school_certificates c ON c.learner_id=p.learner_id AND c.school_id=p.school_id JOIN learners l ON l.id=c.learner_id AND l.school_id=c.school_id WHERE p.school_id=$1 AND p.parent_user_id=$2 ORDER BY c.issued_at DESC",[req.user.school_id,req.user.id]);
+  else q=await pool.query("SELECT c.id,c.certificate_title,c.award_text,c.verification_code,c.issued_at,l.full_name,l.admission_number FROM school_certificates c JOIN learners l ON l.id=c.learner_id AND l.school_id=c.school_id WHERE c.school_id=$1 ORDER BY c.issued_at DESC LIMIT 500",[req.user.school_id]);
+  res.set("Cache-Control","no-store").json({certificates:q.rows});
+ }catch(e){console.error("List certificates:",e.message);res.status(500).json({error:"Could not load school certificates."});}
+});
 app.post("/api/portal/certificates",dbReady,csrfCheck,userRequired,roles("school_admin"),async(req,res)=>{
  const learnerId=String(req.body.learnerId||""),title=String(req.body.title||"").trim(),award=String(req.body.awardText||"").trim();
  if(!/^[0-9a-f-]{36}$/i.test(learnerId)||title.length<3||title.length>180||award.length<3||award.length>1000)return res.status(400).json({error:"Enter a learner, certificate title and award description."});
