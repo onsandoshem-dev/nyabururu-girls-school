@@ -40,6 +40,7 @@ test("certificate issuance has school-scoped foreign keys and unique verificatio
  assert.ok(schema.includes("FOREIGN KEY (issued_by, school_id)"));
  assert.ok(schema.includes("UNIQUE (school_id, verification_code)"));
  assert.ok(server.includes('app.post("/api/portal/certificates",dbReady,csrfCheck,userRequired,roles("school_admin")'));
+ assert.ok(server.includes('app.get("/api/portal/certificates",dbReady,userRequired,roles("school_admin","learner","parent")'));
 });
 
 test("document centre exposes print links and certificate issuance controls",()=>{
