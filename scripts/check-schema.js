@@ -70,4 +70,6 @@ if (!sql13.includes('UNIQUE (exam_id,learner_id)') || !sql13.includes('FOREIGN K
 const sql14 = fs.readFileSync('migrations/014_cbe_marks_and_report_cards.sql', 'utf8');
 for (const table of ['cbe_grade_bands','learner_report_cards']) if (!sql14.includes('CREATE TABLE IF NOT EXISTS ' + table + ' ')) throw new Error('Missing CBE reporting table: ' + table);
 if (!sql14.includes("CHECK (status IN ('draft','approved'))") || !sql14.includes('FOREIGN KEY(learner_id,school_id)')) throw new Error('Missing report approval or school isolation constraints.');
+const sql15 = fs.readFileSync('migrations/015_central_school_branding.sql', 'utf8');
+if (!sql15.includes('CREATE TABLE IF NOT EXISTS school_branding') || !sql15.includes('approved_profile JSONB') || !sql15.includes('pending_profile JSONB') || !sql15.includes('REFERENCES schools(id)')) throw new Error('Missing central school branding schema or school isolation.');
 console.log('Schema smoke check passed: ' + required.length + ' core tables, operational modules, learning hub, teacher-reviewed notes, 68 pending-review Grade 11/12 notes and 68 expanded practice banks, quizzes, assignments, formal exams, CBE grading and approved report cards.');
