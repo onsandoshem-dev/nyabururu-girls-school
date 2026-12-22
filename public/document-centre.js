@@ -1,6 +1,6 @@
 document.addEventListener("portal-ready", async event => {
  const user=event.detail,api=window.schoolApi;
- if(!user||!api||!["school_admin","teacher","registrar","finance"].includes(user.role))return;
+ if(!user||!api||!["school_admin","teacher","registrar","finance","learner","parent"].includes(user.role))return;
  const dashboard=document.getElementById("dashboard");
  if(!dashboard||document.getElementById("document-centre"))return;
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -10,6 +10,12 @@ document.addEventListener("portal-ready", async event => {
  const reportList=section.querySelector("#document-report-list"),examList=section.querySelector("#document-exam-list"),receiptList=section.querySelector("#document-receipt-list"),attendance=section.querySelector("#document-attendance-tools"),certificates=section.querySelector("#document-certificate-tools"),message=section.querySelector("#document-message");
  const link=(url,label)=>'<a class="btn dark" style="display:inline-block;margin:6px" target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(label)+'</a>';
  try{
+  if(["learner","parent"].includes(user.role)){
+   const data=await api("/api/portal/certificates");
+   certificates.innerHTML='<h3>My school certificates</h3>'+((data.certificates||[]).map(x=>'<p>'+esc(x.full_name)+' · '+esc(x.certificate_title)+' · '+esc(x.issued_at)+' · '+link("/documents/certificate/"+encodeURIComponent(x.id),"View / print certificate")+'</p>').join("")||'<p class="muted">No certificates have been issued to your linked learner profile yet.</p>');
+   reportList.innerHTML="";examList.innerHTML="";receiptList.innerHTML="";attendance.innerHTML="";
+   return;
+  }
   if(["school_admin","teacher"].includes(user.role)){
    const data=await api("/api/academics/report-cards");
    const reports=data.reports||[];
