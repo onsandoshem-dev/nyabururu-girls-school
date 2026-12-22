@@ -13,7 +13,7 @@ document.addEventListener("portal-ready", async event => {
    const reports=await call("/api/academics/report-cards");
    area.innerHTML=section("personal-home",user.role==="parent"?"Parent dashboard":"Learner dashboard",profiles)+'<section style="margin:28px 0;padding:20px;background:#fff;border:1px solid #e8e7df;border-radius:10px"><h2>Approved academic report forms</h2><p class="muted">Only school-approved reports are available here.</p><div id="downloadable-reports"></div></section>';
    const target=document.getElementById("downloadable-reports"),items=reports.reports||[];
-   target.innerHTML=items.length?items.map(r=>'<article style="padding:14px 0;border-bottom:1px solid #e8e7df"><strong>'+esc(r.full_name||"Learner")+'</strong> · '+esc(r.term)+' '+esc(r.academic_year)+' · '+esc(r.grade)+' <a class="btn dark" style="display:inline-block;margin:8px" href="/reports?report='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener">View / Download PDF</a></article>').join(""):'<p>No approved report forms have been released yet.</p>';
+   target.innerHTML=items.length?items.map(r=>'<article style="padding:14px 0;border-bottom:1px solid #e8e7df"><strong>'+esc(r.full_name||"Learner")+'</strong> · '+esc(r.term)+' '+esc(r.academic_year)+' · '+esc(r.grade)+' <a class="btn dark" style="display:inline-block;margin:8px" href="/documents/report-card/'+encodeURIComponent(r.id)+'" target="_blank" rel="noopener">View / Download PDF</a></article>').join(""):'<p>No approved report forms have been released yet.</p>';
    return;
  }
  let markup="";
