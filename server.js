@@ -379,6 +379,90 @@ app.post("/api/portal/branding/approve",dbReady,csrfCheck,userRequired,roles("sc
  }catch(e){await client.query("ROLLBACK").catch(()=>{});console.error("Branding approval:",e.message);res.status(500).json({error:"Could not approve school branding."});}finally{client.release();}
 });
 
+
+/* Branded, authenticated print documents. All documents use the same approved school profile. */
+const htmlEscape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function approvedSchoolBrand(schoolId){
+ const q=await pool.query("SELECT approved_profile FROM school_branding WHERE school_id=$1",[schoolId]);
+ if(q.rows[0]?.approved_profile)return q.rows[0].approved_profile;
+ const s=await pool.query("SELECT name,email,phone FROM schools WHERE id=$1",[schoolId]);
+ const row=s.rows[0]||{};
+ return {schoolName:row.name||"School",email:row.email||"",phone:row.phone||"",primaryColor:"#123d31",secondaryColor:"#d4b36b",logo:null};
+}
+function brandedPrintPage(brand,title,body,orientation="portrait"){
+ const primary=/^#[0-9a-f]{6}$/i.test(brand.primaryColor||"")?brand.primaryColor:"#123d31";
+ const secondary=/^#[0-9a-f]{6}$/i.test(brand.secondaryColor||"")?brand.secondaryColor:"#d4b36b";
+ const logo=brand.logo&&["image/png","image/jpeg"].includes(brand.logo.mime)&&/^[A-Za-z0-9+/]+={0,2}$/.test(brand.logo.data||"")?'<img class="logo" alt="School logo" src="data:'+brand.logo.mime+';base64,'+brand.logo.data+'">':"";
+ const contacts=[brand.postalAddress,brand.physicalLocation,brand.phone,brand.email,brand.website].filter(Boolean).map(htmlEscape).join(" · ");
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+htmlEscape(title)+'</title><style>@page{size:A4 '+orientation+';margin:14mm}*{box-sizing:border-box}body{font:11pt Arial,sans-serif;color:#202522;margin:0}.toolbar{display:flex;justify-content:flex-end;gap:8px;margin:0 0 14px}.toolbar button{padding:9px 15px;border:0;border-radius:5px;background:'+primary+';color:white;cursor:pointer}.letterhead{display:flex;align-items:center;gap:16px;border-bottom:4px solid '+primary+';padding:0 0 12px;margin-bottom:18px}.logo{max-width:92px;max-height:88px;object-fit:contain}.school{font-size:21pt;color:'+primary+';font-weight:700;margin:0 0 5px}.contacts{font-size:8.5pt;line-height:1.5}.motto{font-style:italic;margin-top:4px}.doc-title{text-align:center;font-size:16pt;margin:20px 0 14px;color:'+primary+'}.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 16px}.grid{width:100%;border-collapse:collapse;margin:12px 0}.grid th,.grid td{border:1px solid #9aa19b;padding:7px;text-align:left;vertical-align:top}.grid th{background:#eef1ed}.muted{color:#555}.signatures{display:flex;justify-content:space-between;gap:30px;margin-top:48px}.signature{width:42%;border-top:1px solid #444;padding-top:7px}.footer{border-top:1px solid '+secondary+';margin-top:28px;padding-top:8px;font-size:8pt;color:#555}.page-break{break-before:page}.certificate{text-align:center;padding:26px 12px;border:8px double '+secondary+';min-height:220mm}.certificate h1{font:30pt Georgia,serif;color:'+primary+'}.certificate .recipient{font:25pt Georgia,serif;margin:30px 0}.certificate .award{font-size:14pt;line-height:1.7}.no-print{display:block}@media print{.no-print{display:none!important}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.letterhead{break-inside:avoid}tr{break-inside:avoid}}</style></head><body><div class="toolbar no-print"><button onclick="window.print()">Print / Save PDF</button><button onclick="window.close()">Close</button></div><header class="letterhead">'+logo+'<div><h1 class="school">'+htmlEscape(brand.schoolName||"School")+'</h1><div class="contacts">'+contacts+'</div>'+(brand.motto?'<div class="motto">'+htmlEscape(brand.motto)+'</div>':"")+'</div></header>'+body+'<footer class="footer">'+htmlEscape(brand.schoolName||"School")+' · Official school document · Generated '+new Date().toLocaleString("en-KE")+'</footer></body></html>';
+}
+app.get("/documents/report-card/:id",dbReady,userRequired,roles("school_admin","teacher","learner","parent"),async(req,res)=>{
+ try{
+  const q=await pool.query("SELECT r.*,l.full_name,l.admission_number,c.name class_name FROM learner_report_cards r JOIN learners l ON l.id=r.learner_id AND l.school_id=r.school_id LEFT JOIN classes c ON c.id=l.class_id AND c.school_id=l.school_id WHERE r.id=$1 AND r.school_id=$2 AND r.status='approved'",[req.params.id,req.user.school_id]);
+  if(!q.rowCount)return res.status(404).send("Approved report card not found.");
+  const r=q.rows[0];
+  if(req.user.role==="learner"&&r.learner_id&&!(await pool.query("SELECT 1 FROM learners WHERE id=$1 AND user_id=$2 AND school_id=$3",[r.learner_id,req.user.id,req.user.school_id])).rowCount)return res.status(403).send("You cannot access this report.");
+  if(req.user.role==="parent"&&!(await pool.query("SELECT 1 FROM parent_links WHERE learner_id=$1 AND parent_user_id=$2 AND school_id=$3",[r.learner_id,req.user.id,req.user.school_id])).rowCount)return res.status(403).send("You cannot access this report.");
+  if(req.user.role==="teacher"&&!(await pool.query("SELECT 1 FROM staff_assignments sa JOIN learners l ON l.class_id=sa.class_id AND l.school_id=sa.school_id WHERE l.id=$1 AND sa.school_id=$2 AND sa.staff_user_id=$3",[r.learner_id,req.user.school_id,req.user.id])).rowCount)return res.status(403).send("You cannot access this report.");
+  const subjects=Array.isArray(r.subjects)?r.subjects:[];
+  const rows=subjects.map(s=>"<tr><td>"+htmlEscape(s.name)+"</td><td>"+htmlEscape(s.score)+" / "+htmlEscape(s.maxScore)+"</td><td>"+htmlEscape(s.percentage)+"%</td><td>"+htmlEscape(s.grade)+"</td><td>"+htmlEscape(s.comment||"")+"</td></tr>").join("");
+  const body='<h2 class="doc-title">LEARNER ACADEMIC REPORT</h2><div class="meta"><span><b>Learner:</b> '+htmlEscape(r.full_name)+'</span><span><b>Admission:</b> '+htmlEscape(r.admission_number)+'</span><span><b>Class:</b> '+htmlEscape(r.class_name||r.grade)+'</span></div><div class="meta"><span><b>Academic year:</b> '+htmlEscape(r.academic_year)+'</span><span><b>Term:</b> '+htmlEscape(r.term)+'</span><span><b>Grade:</b> '+htmlEscape(r.grade)+'</span></div><table class="grid"><thead><tr><th>Learning area</th><th>Score</th><th>Percentage</th><th>Grade</th><th>Teacher comment</th></tr></thead><tbody>'+rows+'</tbody></table><h3>Overall teacher comment</h3><p>'+htmlEscape(r.overall_comment||"")+'</p><h3>Next steps</h3><p>'+htmlEscape(r.next_steps||"")+'</p><div class="signatures"><div class="signature">Class teacher</div><div class="signature">Principal / Headteacher</div></div>';
+  res.set("Cache-Control","no-store").type("html").send(brandedPrintPage(await approvedSchoolBrand(req.user.school_id),"Academic report - "+r.full_name,body));
+ }catch(e){console.error("Print report card:",e.message);res.status(500).send("Could not prepare this report card.");}
+});
+app.get("/documents/exam-paper/:id",dbReady,userRequired,roles("school_admin","teacher"),async(req,res)=>{
+ try{
+  const q=await pool.query("SELECT e.*,c.name class_name,s.name subject_name FROM formal_exams e JOIN classes c ON c.id=e.class_id AND c.school_id=e.school_id JOIN subjects s ON s.id=e.subject_id AND s.school_id=e.school_id WHERE e.id=$1 AND e.school_id=$2",[req.params.id,req.user.school_id]);
+  if(!q.rowCount)return res.status(404).send("Examination not found.");
+  const e=q.rows[0];if(req.user.role==="teacher"&&!(await teacherCanAccessClass(req.user,e.class_id,e.subject_id)))return res.status(403).send("You are not assigned to this examination.");
+  const questions=Array.isArray(e.questions)?e.questions:[];
+  const questionHtml=questions.map((x,i)=>'<section style="margin:16px 0;break-inside:avoid"><p><b>'+(i+1)+'.</b> '+htmlEscape(x.prompt)+' <b>('+htmlEscape(x.marks)+' marks)</b></p>'+(x.type==="mcq"&&Array.isArray(x.options)?'<ol type="A">'+x.options.map(v=>'<li>'+htmlEscape(v)+'</li>').join("")+'</ol>':'<div style="height:52px;border-bottom:1px dotted #aaa"></div>')+'</section>').join("");
+  const body='<h2 class="doc-title">'+htmlEscape(e.title)+'</h2><div class="meta"><span><b>Class:</b> '+htmlEscape(e.class_name)+'</span><span><b>Subject:</b> '+htmlEscape(e.subject_name)+'</span><span><b>Grade:</b> '+htmlEscape(e.grade)+'</span></div><div class="meta"><span><b>Duration:</b> '+htmlEscape(e.duration_minutes)+' minutes</span><span><b>Total marks:</b> '+htmlEscape(e.max_score)+'</span></div><p><b>Instructions:</b> '+htmlEscape(e.instructions||"Answer all questions.")+'</p><p>Candidate name: __________________________________ &nbsp; Admission number: ____________________</p>'+questionHtml;
+  res.set("Cache-Control","no-store").type("html").send(brandedPrintPage(await approvedSchoolBrand(req.user.school_id),"Examination paper - "+e.title,body));
+ }catch(e){console.error("Print examination:",e.message);res.status(500).send("Could not prepare this examination paper.");}
+});
+app.get("/documents/fee-receipt/:id",dbReady,userRequired,roles("school_admin","finance","registrar"),async(req,res)=>{
+ try{
+  const q=await pool.query("SELECT p.id,p.amount_cents,p.reference,p.received_at,i.invoice_number,l.full_name,l.admission_number FROM fee_payments p JOIN fee_invoices i ON i.id=p.invoice_id AND i.school_id=p.school_id JOIN learners l ON l.id=i.learner_id AND l.school_id=i.school_id WHERE p.id=$1 AND p.school_id=$2",[req.params.id,req.user.school_id]);
+  if(!q.rowCount)return res.status(404).send("Fee payment receipt not found.");
+  const p=q.rows[0],body='<h2 class="doc-title">OFFICIAL FEE PAYMENT RECEIPT</h2><div class="meta"><span><b>Receipt reference:</b> '+htmlEscape(p.reference||p.id)+'</span><span><b>Date:</b> '+htmlEscape(new Date(p.received_at).toLocaleString("en-KE"))+'</span></div><table class="grid"><tr><th>Learner</th><td>'+htmlEscape(p.full_name)+'</td></tr><tr><th>Admission number</th><td>'+htmlEscape(p.admission_number)+'</td></tr><tr><th>Invoice number</th><td>'+htmlEscape(p.invoice_number)+'</td></tr><tr><th>Amount received</th><td><b>KSh '+(Number(p.amount_cents)/100).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2})+'</b></td></tr><tr><th>Payment reference</th><td>'+htmlEscape(p.reference||"Not supplied")+'</td></tr></table><p>Received with thanks.</p><div class="signatures"><div class="signature">Cashier / Finance officer</div><div class="signature">Official stamp</div></div>';
+  res.set("Cache-Control","no-store").type("html").send(brandedPrintPage(await approvedSchoolBrand(req.user.school_id),"Fee receipt "+p.invoice_number,body));
+ }catch(e){console.error("Print fee receipt:",e.message);res.status(500).send("Could not prepare this fee receipt.");}
+});
+app.get("/documents/attendance-register",dbReady,userRequired,roles("school_admin","registrar","teacher"),async(req,res)=>{
+ const classId=String(req.query.classId||""),date=String(req.query.date||"");
+ if(!/^[0-9a-f-]{36}$/i.test(classId)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date)))return res.status(400).send("Choose a valid class and attendance date.");
+ try{
+  const cl=await pool.query("SELECT id,name FROM classes WHERE id=$1 AND school_id=$2",[classId,req.user.school_id]);if(!cl.rowCount)return res.status(404).send("Class not found.");
+  if(req.user.role==="teacher"&&!(await teacherCanAccessClass(req.user,classId)))return res.status(403).send("You are not assigned to this class.");
+  const q=await pool.query("SELECT l.admission_number,l.full_name,COALESCE(a.status,'not recorded') status FROM learners l LEFT JOIN attendance a ON a.learner_id=l.id AND a.school_id=l.school_id AND a.attendance_date=$3 WHERE l.school_id=$1 AND l.class_id=$2 AND l.status='active' ORDER BY l.admission_number",[req.user.school_id,classId,date]);
+  const rows=q.rows.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+htmlEscape(x.admission_number)+'</td><td>'+htmlEscape(x.full_name)+'</td><td>'+htmlEscape(x.status)+'</td><td></td></tr>').join("");
+  const body='<h2 class="doc-title">DAILY ATTENDANCE REGISTER</h2><div class="meta"><span><b>Class / Stream:</b> '+htmlEscape(cl.rows[0].name)+'</span><span><b>Date:</b> '+htmlEscape(date)+'</span></div><table class="grid"><thead><tr><th>No.</th><th>Admission</th><th>Learner name</th><th>Attendance</th><th>Teacher initials</th></tr></thead><tbody>'+rows+'</tbody></table><p><b>Present:</b> ______ &nbsp; <b>Absent:</b> ______ &nbsp; <b>Late:</b> ______ &nbsp; <b>Excused:</b> ______</p><div class="signatures"><div class="signature">Class teacher</div><div class="signature">Date / verification</div></div>';
+  res.set("Cache-Control","no-store").type("html").send(brandedPrintPage(await approvedSchoolBrand(req.user.school_id),"Attendance register - "+cl.rows[0].name,body,"landscape"));
+ }catch(e){console.error("Print attendance:",e.message);res.status(500).send("Could not prepare this attendance register.");}
+});
+app.post("/api/portal/certificates",dbReady,csrfCheck,userRequired,roles("school_admin"),async(req,res)=>{
+ const learnerId=String(req.body.learnerId||""),title=String(req.body.title||"").trim(),award=String(req.body.awardText||"").trim();
+ if(!/^[0-9a-f-]{36}$/i.test(learnerId)||title.length<3||title.length>180||award.length<3||award.length>1000)return res.status(400).json({error:"Enter a learner, certificate title and award description."});
+ try{
+  const q=await pool.query("INSERT INTO school_certificates(school_id,learner_id,certificate_title,award_text,verification_code,issued_by) SELECT $1,l.id,$3,$4,$5,$6 FROM learners l WHERE l.id=$2 AND l.school_id=$1 AND l.status='active' RETURNING id,verification_code,issued_at",[req.user.school_id,learnerId,title,award,"NYG-"+crypto.randomBytes(6).toString("hex").toUpperCase(),req.user.id]);
+  if(!q.rowCount)return res.status(404).json({error:"Active learner not found in this school."});
+  await audit(req.user,"certificate.issued","school_certificate");
+  res.status(201).json({certificate:q.rows[0],printUrl:"/documents/certificate/"+q.rows[0].id});
+ }catch(e){console.error("Issue certificate:",e.message);res.status(500).json({error:"Could not issue certificate."});}
+});
+app.get("/documents/certificate/:id",dbReady,userRequired,roles("school_admin","learner","parent"),async(req,res)=>{
+ try{
+  const q=await pool.query("SELECT c.*,l.full_name,l.admission_number FROM school_certificates c JOIN learners l ON l.id=c.learner_id AND l.school_id=c.school_id WHERE c.id=$1 AND c.school_id=$2",[req.params.id,req.user.school_id]);
+  if(!q.rowCount)return res.status(404).send("Certificate not found.");
+  const c=q.rows[0];
+  if(req.user.role==="learner"&&!(await pool.query("SELECT 1 FROM learners WHERE id=$1 AND user_id=$2 AND school_id=$3",[c.learner_id,req.user.id,req.user.school_id])).rowCount)return res.status(403).send("You cannot access this certificate.");
+  if(req.user.role==="parent"&&!(await pool.query("SELECT 1 FROM parent_links WHERE learner_id=$1 AND parent_user_id=$2 AND school_id=$3",[c.learner_id,req.user.id,req.user.school_id])).rowCount)return res.status(403).send("You cannot access this certificate.");
+  const body='<main class="certificate"><p style="letter-spacing:4px;color:#777">OFFICIAL SCHOOL AWARD</p><h1>'+htmlEscape(c.certificate_title)+'</h1><p>This certificate is proudly presented to</p><div class="recipient">'+htmlEscape(c.full_name)+'</div><p class="award">'+htmlEscape(c.award_text)+'</p><p>Admission number: '+htmlEscape(c.admission_number)+'</p><p>Awarded on '+htmlEscape(new Date(c.issued_at).toLocaleDateString("en-KE"))+'</p><div class="signatures"><div class="signature">Principal / Headteacher</div><div class="signature">Official school stamp</div></div><p style="margin-top:30px;font-size:9pt">Verification code: '+htmlEscape(c.verification_code)+'</p></main>';
+  res.set("Cache-Control","no-store").type("html").send(brandedPrintPage(await approvedSchoolBrand(req.user.school_id),c.certificate_title,body,"landscape"));
+ }catch(e){console.error("Print certificate:",e.message);res.status(500).send("Could not prepare this certificate.");}
+});
+
 app.get("/api/*",(req,res)=>res.status(404).json({error:"API route not found."}));
 app.use((err,req,res,next)=>{console.error("Request error:",err.message);res.status(500).json({error:"An unexpected server error occurred."});});
 const server=app.listen(Number(process.env.PORT||3000),"0.0.0.0",()=>console.log("Nyabururu Girls website listening"));
